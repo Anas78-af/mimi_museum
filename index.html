@@ -143,7 +143,7 @@ Merry Christmas.`,
   acrossMona: 6,                  // the number of the picture that hangs facing the Mona Lisa
   // The same kiss as picture 19 with a finger over the corner, so it stays off the walls.
   leftOut: ["WhatsApp Image 2026-12-14 at 21.32.11 (1)"],
-  // The picture at the end of the visit: a file in your repository called IMG_0042 or last (.jpg or .jpeg).
+  // The picture behind the kiss: a file in your repository called IMG_0042 or last (.jpg or .jpeg).
   // Under any other name it is still recognised, by what it looks like.
   kissLook: "bVZEXVRIVlFFYlxRXlhNTkg+XFNHblQ9a1VDcWxha2dcmpKFnZiMZmNZcnBmgmtXfmhUfHZshHpruZ6Hwbise3duhoN8not2g2xWfnlwYllPi3hpmo1/k31rfnpyf25bcFxNbWdfGxAOXlRHj3lmknVheHFnYlA9noFmOC8nDAYESkE3XE9CVUk+VEtBrJBziXdnhHZpEAsJVk1EjH5wgnVneWtdeGZWm4Rwc15MOCshg3FgkYBujHxpgnJifWtZ",
 
@@ -1044,8 +1044,8 @@ function finalRoom(prevWall, beside){
   lastWall();
 }
 
-// The end wall: your picture, and nothing else
-const END = { y:3.7, h:5.4 };
+// The end wall: your picture, big, behind the two of you
+const END = { y:3.6, h:6.6 };
 function lastWall(){
   if (!lastPic) return;
   const art = new THREE.Group(); art.position.set(0,END.y,-FL+.12); cur.add(art);
@@ -1474,6 +1474,24 @@ const her = person(CONFIG.her, true), you = person(CONFIG.you, false);
 her.root.position.set(.55,0,18); her.root.rotation.y = 0;
 you.root.position.set(-.55,0,18); you.root.rotation.y = 0;
 
+/* the rose: in his hand first, then in hers */
+const gift = new THREE.Group(); gift.visible = false; gift.position.set(0,-.34,.02);
+function handRose(person, i){ const arm = person.arms[i]; arm.el.add(gift); gift.userData.arm = arm; }
+handRose(you, 1);
+{
+  const leaf = std('#3d7a48'), petal = std('#d81f4f', { emissive:'#5a0718', side:THREE.DoubleSide });
+  mesh(cyl(.01,.01,.36,8), leaf, 0,0,.08, gift).rotation.x = Math.PI/2;
+  [[.032,.07,.5],[-.032,.14,-.5]].forEach(([x,z,a]) => { const l = mesh(ball(.035,10,8), leaf, x,0,z, gift); l.scale.set(1,.22,.55); l.rotation.y = a; });
+  const bloom = new THREE.Group(); bloom.position.z = .29; bloom.rotation.x = Math.PI/2; gift.add(bloom);
+  mesh(ball(.035,12,10), petal, 0,0,0, bloom);
+  for (let r=0;r<3;r++) for (let k=0;k<5;k++){
+    const a = k/5*Math.PI*2 + r*.6;
+    const m = mesh(new THREE.SphereGeometry(.052+r*.018,12,8,0,Math.PI*2,0,Math.PI/2.3), petal, Math.cos(a)*.016*r, -.01*r, Math.sin(a)*.016*r, bloom);
+    m.rotation.set(Math.PI + Math.sin(a)*(.5+r*.22), 0, -Math.cos(a)*(.5+r*.22));
+  }
+  glow('#ff6f91', .42, 0,0,.3, .55, gift);
+}
+
 /* speech bubbles */
 function tag(p, name){
   const el = document.createElement('div'); el.className = 'tag hidden';
@@ -1488,15 +1506,18 @@ function placeTags(){
   let taken = null;
   for (const t of tags){
     v.copy(t.p.root.position); v.y = (t.p.hips.position.y + 1.38) * t.p.root.scale.y; const d = v.distanceTo(camera.position); v.project(camera);
-    const vis = started && v.z < 1 && d < 22 && finale === 'idle';     // no labels over the last picture
+    const vis = started && v.z < 1 && d < 22 && finale !== 'kiss' && finale !== 'party';     // no labels over the kiss
     t.el.classList.toggle('hidden', !vis);
     if (now > t.until) t.say.classList.add('hidden');
     if (vis){ const x = clamp((v.x+1)/2*innerWidth, t.el.offsetWidth/2+6, innerWidth - t.el.offsetWidth/2-6);
       const y = Math.max((1-v.y)/2*innerHeight - t.el.offsetHeight, 58);
       const w = t.el.offsetWidth, hh = t.el.offsetHeight; let top = y;
-      if (taken && x - w/2 < taken.r && x + w/2 > taken.l && top < taken.b && top + hh > taken.t) top = taken.t - hh - 4 >= 56 ? taken.t - hh - 4 : taken.b + 4;
-      taken = { l:x - w/2, r:x + w/2, t:top, b:top + hh };
-      t.el.style.transform = `translate(${x - w/2}px,${top}px)`; }
+      let cx = x;
+      if (taken && x - w/2 < taken.r && x + w/2 > taken.l && top < taken.b && top + hh > taken.t){
+        if (finale !== 'idle') cx = x <= (taken.l+taken.r)/2 ? taken.l - w/2 - 6 : taken.r + w/2 + 6;   // at the flower: side by side, each by its own head
+        else top = taken.t - hh - 4 >= 56 ? taken.t - hh - 4 : taken.b + 4; }
+      taken = { l:cx - w/2, r:cx + w/2, t:top, b:top + hh };
+      t.el.style.transform = `translate(${cx - w/2}px,${top}px)`; }
   }
 }
 
@@ -1671,11 +1692,16 @@ function updateCamera(dt){
   let keepInside = false;
   if (!started){ pos.set(0, 3.4, camera.aspect < 1 ? 51 : 48); look.set(0, 4.8, 5); }
   else if (now < greetUntil){ const d = camera.aspect < 1 ? 4.6 : 3.3; pos.set(h.x-.55, 2.05, h.z+d); look.set(h.x-.55, 1.6, h.z); }
-  else if (finale === 'end'){                  // your picture fills the screen, with room left for the button
-    const a = lastPic ? lastPic.canvas.width/lastPic.canvas.height : .75;
-    const px = Math.min((innerWidth-24) / (END.h*a + .75), (innerHeight - Math.min(160, innerHeight*.28)) / (END.h + .75));       // pixels per unit
-    const d = innerHeight/2 / (px * Math.tan(camera.fov*Math.PI/360)), y = END.y - 16/px;
-    pos.set(FX, y, screenZ + .22 + d); look.set(FX, y, screenZ);
+  else if (finale === 'flower' || finale === 'kiss' || finale === 'party'){
+    const t = Math.tan(camera.fov*Math.PI/360), gap = 3.78, eye = 1.85;               // gap: from them to the wall
+    const half = (lastPic ? END.h*lastPic.canvas.width/lastPic.canvas.height : 3)/2 + .32, top = END.y + END.h/2 + .3;
+    const feet = 1 - 2*Math.min(90, innerHeight*.2)/innerHeight;                       // how far below the middle
+    let d = camera.aspect >= 1 ? 5.2 : 4.2;
+    while (d < 12 && (top + eye*gap/d > (.93+feet)*t*(d+gap) || half > .99*(d+gap)*t*camera.aspect)) d += .1;
+    if (finale === 'flower') d += .3;
+    const room = Math.max(0, (d+gap)*t*camera.aspect - half);                          // sway only as far as the frame allows
+    const sway = finale === 'party' && !reduce ? Math.sin(now*.22)*Math.min(.6, room*.7) : 0;
+    pos.set(FX + sway, eye, screenZ + 4 + d); look.set(FX, feet*d*t, screenZ + 4);
   } else {
     keepInside = true;
     const free = performance.now() - dragging > 2500, s = atStop >= 0 ? stops[atStop] : null;
@@ -1718,10 +1744,10 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', e => {
   const tap = down && !down.moved; down = null;
-  if (!tap || !started || (finale !== 'idle' && finale !== 'end') || jumping) return;
+  if (!tap || !started || (finale !== 'idle' && finale !== 'party') || jumping) return;
   ray.setFromCamera({x:e.clientX/innerWidth*2-1, y:-e.clientY/innerHeight*2+1}, camera);
   const k = herSeg(), hit = ray.intersectObjects(clickables.filter(o => o.userData.seg === k), false)[0];
-  if (finale === 'end') return hit?.object.userData.after?.();      // at the end a tap only looks closer
+  if (finale === 'party') return hit?.object.userData.after?.();      // after the kiss: a tap only looks closer
   if (hit) return hit.object.userData.click();
   const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(ground, p)) return;
   const g = segAt(p.x, p.z);
@@ -1748,7 +1774,7 @@ function toTheEnd(){
 }
 $('#next').onclick = () => {
   if (jumping) return;
-  if (finale === 'end') return $('#hud').classList.contains('hidden') ? 0 : walkAgain();    // a double press can't skip the picture
+  if (finale === 'party') return $('#hud').classList.contains('hidden') ? 0 : walkAgain();   // don't cut the kiss short
   const i = nextTarget();
   if (i >= stops.length) toTheEnd(); else goTo(i);
 };
@@ -1762,22 +1788,46 @@ $('#skip').onclick = () => {
 /* =====================================================================
    THE LAST ROOM
    ===================================================================== */
-let asked = false, again = 0;
-function updateFinale(){
-  if (finale !== 'idle' || asked || !started || segs[herSeg()].kind !== 'final' || her.root.position.z >= screenZ + 8.6) return;
-  finale = 'end'; asked = true; path = []; faceAfter = null; atStop = -1; her.speed = you.speed = 0;
-  her.root.visible = you.root.visible = false;
+let asked = false, timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+function updateFinale(dt){
+  if (finale === 'idle' && !asked && started && segs[herSeg()].kind === 'final' && her.root.position.z < screenZ + 8.6){
+    finale = 'walk'; asked = true; path = [{x:FX-.58, z:screenZ+4}]; faceAfter = null; atStop = -1; her.pose = you.pose = 'idle';
+    $('#hud').classList.add('hidden'); $('#closer').classList.add('hidden'); $('#skip').classList.add('hidden');
+  }
+  if (finale === 'walk'){
+    const there = moveToward(you, FX+.58, screenZ+4, 4, dt);
+    if (there && !path.length){
+      finale = 'flower'; her.speed = you.speed = 0;
+      later(() => { you.pose = 'offer'; gift.visible = true; say('you', 'this is for you', 2.8); }, 500);
+      later(() => her.pose = 'receive', 2200);
+      later(() => { handRose(her, 0); her.pose = 'hold'; you.pose = 'idle'; say('her', 'for me? i love it', 2.4); chime([659,784,988]); }, 3400);
+      later(() => finale = 'kiss', 6000);
+      later(theKiss, 7300);
+    }
+  }
+  if (finale === 'kiss' || finale === 'party'){          // one step closer
+    const k = Math.min(1, dt*2.4);
+    her.root.position.x += (FX-.19 - her.root.position.x)*k; you.root.position.x += (FX+.19 - you.root.position.x)*k;
+    her.pose = 'kissHer'; you.pose = 'kissHim';
+  }
+  if (finale !== 'idle' && !path.length){ turn(her.root, Math.PI/2, dt, 6); if (finale !== 'walk' || you.speed === 0) turn(you.root, -Math.PI/2, dt, 6); }
+}
+
+let kisses = [], party = false, heartAt = 0;
+const heartGeo = new THREE.ShapeGeometry(heartShape(.11));
+const heartMats = ['#ff5c85','#ff9fba'].map(c => basic({color:c, side:THREE.DoubleSide}));
+function theKiss(){
+  finale = 'party'; party = true;
   tags.forEach(t => t.until = 0);
-  $('#banner').classList.remove('on');
-  ['#hud','#closer','#skip'].forEach(id => $(id).classList.add('hidden'));
-  again = setTimeout(() => {
-    ['#prev','#hint'].forEach(id => $(id).classList.add('hidden'));
-    $('#next').textContent = 'Repeat the visit'; $('#hud').classList.remove('hidden');
-  }, 1200);
+  chime([523,659,784,1047,1319]);
+  later(() => { $('#hud').classList.remove('hidden'); $('#prev').classList.add('hidden'); $('#next').textContent = 'Repeat the visit'; $('#hint').classList.add('hidden'); }, 3000);
 }
 function walkAgain(){
-  clearTimeout(again); asked = false; finale = 'idle'; stopIdx = -1;
-  her.root.visible = you.root.visible = true; $('#prev').classList.remove('hidden');
+  timers.forEach(clearTimeout); timers = [];
+  kisses.forEach(h => scene.remove(h.m)); kisses = []; party = false; asked = false;
+  finale = 'idle'; gift.visible = false; handRose(you, 1); stopIdx = -1;
+  $('#prev').classList.remove('hidden');
   jump(0);
 }
 
@@ -1821,7 +1871,7 @@ function banner(stage){
 function frame(ts){
   const dt = Math.min(.05, (ts-last)/1000 || .016); last = ts; now += dt;
   if (walkIn && now > greetUntil){ walkIn = false; if (!path.length && atStop < 0) walkTo(route(.6, 1)); }
-  if (started){ updateHer(dt); updateFinale(); updateYou(dt); }
+  if (started){ updateHer(dt); updateFinale(dt); updateYou(dt); }
   const here = herSeg(), stage = segs[here].stage;
   if (started && stage !== shownStage){ shownStage = stage; relabel(); if (finale === 'idle' && !jumping) banner(stage); }
   segs.forEach((s,i) => s.group.visible = Math.abs(i-here) <= 2);     // only draw what is near
@@ -1837,6 +1887,11 @@ function frame(ts){
   if (roseHead) roseHead.rotation.y += dt*.3;
   if (orbit){ orbit.rotation.y += dt*.5; orbit.scale.setScalar(1 + Math.max(0,Math.sin(now*3))**6*.08); }
   shimmer.forEach((o,i) => o.material.opacity = .7 + Math.sin(now*2.3 + i*1.7)*.3);
+  if (party && now > heartAt){ heartAt = now + .8;            // little hearts rising from the kiss
+    const m = mesh(heartGeo, heartMats[Math.random()*2|0], FX+rnd(-.12,.12), 2.3, screenZ+4+rnd(-.15,.15)); kisses.push({m, age:0, a:rnd(0,9)}); }
+  kisses = kisses.filter(h => { h.age += dt; h.m.position.y += dt*.32; h.m.position.x += Math.sin(now*3+h.a)*dt*.12;
+    h.m.scale.setScalar(.45*Math.min(1, h.age*3)*clamp(3 - h.age, 0, 1)); if (h.age < 3) return true; scene.remove(h.m); return false; });
+  if (gift.visible){ const a = gift.userData.arm; gift.rotation.x = -Math.PI/2 + .14 - a.sh.rotation.x - a.el.rotation.x; }     // the rose stays upright
   if (doors){ doorOpen += ((started?1:0) - doorOpen)*Math.min(1,dt*1.2); doors[0].rotation.y = doorOpen*1.75; doors[1].rotation.y = -doorOpen*1.75; }
   placeTags();
   renderer.render(scene, camera);
