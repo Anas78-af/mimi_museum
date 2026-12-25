@@ -111,13 +111,32 @@ Merry Christmas.`,
 
   // The names of the six parts of the visit, and how many pictures hang in each of the five rooms
   chapters: ["Sunny days in Paris","A day at the Louvre","Mirror, mirror","Under painted skies","Still my favourite","La salle d'amour"],
-  perRoom: [3,2,2,2,2],
+  perRoom: [2,2,2,2,2],
 
-  // Your pictures, one of each scene, in the order she sees them. The other frames hold famous works.
-  // To add more, upload photos/22.jpg, photos/23.jpg and so on.
-  photos: [1,2,3, 4,6, 7,11, 19,20, 8,21].map(n => `photos/${n}.jpg`),
-  // The portrait across from the Mona Lisa. Swap the file for any picture of her.
-  portrait: "photos/portrait.jpg",
+  // Your pictures, one of each scene, in the order she sees them: a number, then the name it had on your phone.
+  // Either name works, in any folder of your repository. The other frames hold famous works.
+  pictures: [
+    [1,  "WhatsApp Image 2026-12-25 at 17.54.40"],
+    [3,  "WhatsApp Image 2026-12-25 at 17.54.41"],
+    [4,  "WhatsApp Image 2026-12-14 at 21.36.03"],
+    [6,  "WhatsApp Image 2026-12-14 at 21.30.18"],
+    [7,  "WhatsApp Image 2026-12-14 at 21.30.17"],
+    [11, "WhatsApp Image 2026-12-14 at 21.32.12"],
+    [19, "WhatsApp Image 2026-12-25 at 17.50.40 (1)"],
+    [20, "WhatsApp Image 2026-12-14 at 21.32.41"],
+    [9,  "WhatsApp Image 2026-12-14 at 21.30.08 (1)", "WhatsApp Image 2026-12-14 at 21.30.08"],
+    [21, "WhatsApp Image 2026-12-14 at 21.36.09"],
+  ],
+  // Other shots of the same scenes. They stay off the walls.
+  leftOut: ["2026-12-14 at 21.30.08", "2026-12-14 at 21.32.10 (1)", "2026-12-14 at 21.32.11", "2026-12-14 at 21.32.11 (1)",
+    "2026-12-14 at 21.32.12 (1)", "2026-12-14 at 21.32.13", "2026-12-14 at 21.32.19", "2026-12-14 at 21.36.04",
+    "2026-12-25 at 17.50.40", "2026-12-25 at 17.50.40 (2)", "2026-12-25 at 17.50.40 (3)", "2026-12-25 at 17.50.40 (4)",
+    "2026-12-25 at 17.54.41 (1)"].map(n => `WhatsApp Image ${n}`),
+  // The portrait across from the Mona Lisa: portrait.jpg, or else her, cut out of this picture.
+  portraitFrom: "WhatsApp Image 2026-12-14 at 21.32.10",
+  portraitCrop: [.069, .4512, .8008, .5488],           // left, top, width, height
+  // The last exhibit, on the end wall: a picture with one of these names, or else the one the museum does not recognise.
+  last: ["last", "IMG_0042"],
 
   // For each picture: what the brass plate says, and what you say in front of it
   captions: {
@@ -210,9 +229,9 @@ async function fromGitHub(){
       const list = async d => { const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${enc(d)}`); return r.ok ? r.json() : null; };
       const root = await list(dir); if (!root) continue;
       let files = root.filter(f => f.type === 'file').map(f => f.name);
-      if (root.some(f => f.type === 'dir' && f.name === 'photos')){
-        const sub = await list(dir ? dir + '/photos' : 'photos');
-        if (sub) files = files.concat(sub.filter(f => f.type === 'file').map(f => 'photos/' + f.name));
+      for (const folder of root.filter(f => f.type === 'dir' && !f.name.startsWith('.')).slice(0,8)){
+        const sub = await list(dir ? `${dir}/${folder.name}` : folder.name);
+        if (sub) files = files.concat(sub.filter(f => f.type === 'file').map(f => `${folder.name}/${f.name}`));
       }
       heicFound = files.some(f => /\.hei[cf]$/i.test(f));
       return files.filter(f => IMG_RE.test(f));
@@ -257,33 +276,89 @@ function placeholder(i){
   return c;
 }
 
-async function loadPicture(f, i){
+async function loadPicture(f, i, as){          // "as" is the name its caption is filed under
   const img = await loadImg(enc(f)); if (!img) return null;
   const k = Math.min(1, (small ? 1024 : 2048) / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement('canvas');
   c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return { canvas:c, url:enc(f), caption:captionFor(f, i), say:CONFIG.captions[f.split('/').pop()]?.[1] };
+  const name = as || f.split('/').pop();
+  return { canvas:c, url:enc(f), caption:captionFor(name, i), say:CONFIG.captions[name]?.[1] };
 }
 
-let portrait = null;
+let portrait = null, lastPic = null;
+const fileName = f => decodeURIComponent(f.split('/').pop());
+// "sea.jpg", "sea (1).jpg" and "sea copy.jpeg" all have the same name
+const sameName = f => fileName(f).toLowerCase().replace(/\.[^.]+$/,'').replace(/(\s*\(\d+\)|[ _-]+copy)+$/,'').trim();
+function oneOfEachName(files){
+  const keep = new Map();
+  for (const f of files){ const had = keep.get(sameName(f)); if (!had || fileName(f).length < fileName(had).length) keep.set(sameName(f), f); }
+  return files.filter(f => keep.get(sameName(f)) === f);
+}
+function fingerprint(c){                        // a tiny copy, to spot the same picture saved twice
+  const t = document.createElement('canvas'); t.width = t.height = 16;
+  const g = t.getContext('2d'); g.drawImage(c, 0, 0, 16, 16); return g.getImageData(0, 0, 16, 16).data;
+}
+const alike = (a,b) => a.reduce((sum,v,i) => sum + Math.abs(v-b[i]), 0) / a.length < 3;
+// how two file names are compared: capitals, spaces, dashes and the ending don't matter
+const keyOf = f => fileName(f).toLowerCase().replace(/\.(jpe?g|png|webp|gif|avif)$/,'').replace(/[\s_.\-]+/g,' ').trim();
+
+async function findPictures(){
+  const listed = await fromGitHub(), byKey = new Map();        // every picture in the repository
+  for (const f of listed) if (!byKey.has(keyOf(f))) byKey.set(keyOf(f), f);
+  const find = async names => {
+    for (const n of names) if (byKey.has(keyOf(n))) return byKey.get(keyOf(n));
+    if (!listed.length) for (const n of names)                  // no list to read: try the likely places
+      for (const f of [`photos/${n}.jpg`, `photos/${n}.jpeg`, `${n}.jpeg`, `${n}.jpg`]) if (await loadImg(enc(f))) return f;
+    return null;
+  };
+  const mine = [];
+  for (const [n, ...names] of CONFIG.pictures){ const f = await find([String(n), ...names]); if (f) mine.push({ f, as:`${n}.jpg` }); }
+  for (let n = 22; n <= 80; n++){ const f = await find([String(n)]); if (!f) break; mine.push({ f }); }     // ones you add later
+
+  const special = f => /^(music|favicon|icon|portrait|last\.)/i.test(fileName(f));
+  if (!mine.length){                                           // none of those names: show whatever is there
+    const all = listed.length ? listed : await byNumber();
+    all.filter(f => !special(f)).sort((a,b) => fileName(a).localeCompare(fileName(b), undefined, {numeric:true}))
+       .forEach(f => mine.push({ f }));
+  }
+  let portraitFile = await find(['portrait']), crop = null;
+  if (!portraitFile){ portraitFile = await find([CONFIG.portraitFrom]); crop = CONFIG.portraitCrop; }
+  let lastFile = await find(CONFIG.last);
+  if (!lastFile){
+    const known = new Set([...CONFIG.pictures.flatMap(p => p.slice(1)), ...CONFIG.leftOut, CONFIG.portraitFrom].map(keyOf));
+    const strange = listed.filter(f => !known.has(keyOf(f)) && !/^\d+( \(\d+\))?$/.test(keyOf(f)) && !special(f));
+    if (strange.length === 1 && mine.some(m => m.as)) lastFile = strange[0];
+  }
+  return { mine, portraitFile, crop, lastFile };
+}
+
 async function getPhotos(progress){
-  let files = CONFIG.photos.slice();
-  if (files.length && await loadImg(enc(files[0]))){          // the list above, plus any numbered pictures added since
-    for (let n = 1 + Math.max(0, ...files.map(f => parseInt(f.split('/').pop()) || 0)); n <= 80 && await loadImg(`photos/${n}.jpg`); n++) files.push(`photos/${n}.jpg`);
-  } else {                                                    // otherwise take whatever pictures are there
-    files = await fromGitHub();
-    if (!files.length) files = await byNumber();
-    files = files.filter(f => !/^(music|favicon|icon|portrait)/i.test(f.split('/').pop()))
-                 .sort((a,b) => a.split('/').pop().localeCompare(b.split('/').pop(), undefined, {numeric:true}));
-  }
-  const out = []; let done = 0;
-  for (const f of files){          // one at a time, so phones do not run out of memory
-    const pic = await loadPicture(f, out.length);
+  const { mine, portraitFile, crop, lastFile } = await findPictures();
+  const wanted = oneOfEachName(mine.map(m => m.f));
+  const files = mine.filter(m => wanted.includes(m.f) && m.f !== lastFile);
+  const out = [], seen = []; let done = 0;
+  if (lastFile){ lastPic = await loadPicture(lastFile, 0); if (lastPic){ lastPic.caption = 'One last exhibit: my favourite visitor'; seen.push(fingerprint(lastPic.canvas)); } }
+  for (const { f, as } of files){          // one at a time, so phones do not run out of memory
+    const pic = await loadPicture(f, out.length, as);
     progress(++done / files.length);
-    if (pic) out.push(pic);
+    if (!pic) continue;
+    const print = fingerprint(pic.canvas);
+    if (seen.some(x => alike(x, print))) continue;
+    seen.push(print); out.push(pic);
   }
-  if (out.length && CONFIG.portrait){ portrait = await loadPicture(CONFIG.portrait, 0); if (portrait) portrait.caption = 'portrait of you'; }
+  if (out.length && portraitFile){
+    portrait = await loadPicture(portraitFile, 0);
+    if (portrait){
+      portrait.caption = 'portrait of you';
+      if (crop){                                               // just her, out of the picture
+        const src = portrait.canvas, [x,y,w,h] = crop, c = document.createElement('canvas');
+        c.width = Math.round(src.width*w); c.height = Math.round(src.height*h);
+        c.getContext('2d').drawImage(src, src.width*x, src.height*y, c.width, c.height, 0, 0, c.width, c.height);
+        portrait.canvas = c; portrait.url = c.toDataURL('image/jpeg', .92);
+      }
+    }
+  }
   if (!out.length) for (let i = 0; i < 9; i++){ const c = placeholder(i); out.push({canvas:c, url:c.toDataURL(), caption:PLAQUES[i%8], fake:true}); progress((i+1)/9); }
   return out;
 }
@@ -377,7 +452,7 @@ function wallMat(key, side=THREE.FrontSide){        // key: a wall colour, or 'l
 /* ---------- what hangs in each stage ---------- */
 const STAGES = CONFIG.chapters;
 const ROOMS = [
-  { wall:'#6d1622', art:['cythera','swing','jardiniere'], prop:'bench' },
+  { wall:'#6d1622', art:['cythera','swing','bohemian','jardiniere'], prop:'bench' },
   { wall:'#1f4a3d', art:['lace','pearl','anne','baptist'], prop:'rose' },
   { wall:'#7a5a22', art:['astronomer','lender','ferronniere','fortune'], prop:'heart' },
   { wall:'#4a2147', art:['cards','klimt','castiglione','psyche'], prop:'busts' },
@@ -406,6 +481,7 @@ const ART = {
   raft:{ t:"The Raft of the Medusa", by:"Théodore Géricault", a:1.46, wiki:["The Raft of the Medusa"], line:"me, waiting for your reply" },
   cana:{ t:"The Wedding Feast at Cana", by:"Paolo Veronese", a:1.47, wiki:["The Wedding Feast at Cana (Veronese)","The Wedding at Cana (Veronese)","The Wedding Feast at Cana","The Wedding at Cana"], line:"130 guests, and I'd only want to sit next to you" },
   swing:{ t:"The Swing", by:"Fragonard", a:.8, wiki:["The Swing (Fragonard)"], line:"I'd push you on that swing all afternoon" },
+  bohemian:{ t:"La Boh\u00e9mienne", by:"Frans Hals", a:.9, wiki:["The Gypsy Girl (Hals)"], line:"that little smile. you do it better" },
   pearl:{ t:"Girl with a Pearl Earring", by:"Vermeer", a:.86, wiki:["Girl with a Pearl Earring"], line:"I think she borrowed your earring" },
   baptist:{ t:"Saint John the Baptist", by:"Leonardo da Vinci", a:.82, wiki:["Saint John the Baptist (Leonardo)"], line:"nice curls. yours are better" },
   lender:{ t:"The Money Changer and His Wife", by:"Quentin Matsys", a:.95, wiki:["The Money Changer and His Wife","The Moneylender and His Wife"], line:"he counts coins. I count days with you" },
@@ -936,7 +1012,6 @@ function courtyard(start, end){
     for (const z of [12,44]){ mesh(cyl(.07,.1,3.2), std('#1c1a22'), s*8,1.6,z); mesh(ball(.24), cached('lamp', () => basic({color:'#ffe6b0'})), s*8,3.35,z); glow('#ffc877', 2.4, s*8,3.35,z, .6); } });
 }
 
-function favourite(){ return portrait || photos.find(p => /fav|mona|best/i.test(decodeURIComponent(p.url.split('/').pop()||''))) || photos[0]; }
 function finalRoom(prevWall){
   arch(0, prevWall, LAST_WALL, STAGES[5]);
   sideWalls(FL, LAST_WALL); floorAndRoof(FL); floorSpace(segs.at(-1), FL, 1.6);
@@ -950,21 +1025,45 @@ function finalRoom(prevWall){
   p1.position.set(0, a.h/2+.8, .14); a.g.add(p1);
   rope(-5, -(HW-1.3));
   addStop({ ...atWall(-1,-5), camH:3.8, kind:'art', look:m.look, line:m.line });
-  const p = favourite(); i = stops.length;
-  const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.7, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
-  mesh(plane(b.w+3.4,b.h+4), washMat, 0,.4,-.04, b.g);
-  const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:'portrait of you', size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
-  p2.position.set(0, b.h/2+.8, .14); b.g.add(p2);
-  rope(-8.3, HW-1.3);
-  addStop({ ...atWall(1,-8.3), camH:3.8, kind:'photo', look:p, line:"and this one is priceless. it's you" });
+  const p = portrait;
+  if (p){
+    i = stops.length;
+    const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.7, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
+    mesh(plane(b.w+3.4,b.h+4), washMat, 0,.4,-.04, b.g);
+    const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:'portrait of you', size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
+    p2.position.set(0, b.h/2+.8, .14); b.g.add(p2);
+    rope(-8.3, HW-1.3);
+    addStop({ ...atWall(1,-8.3), camH:3.8, kind:'photo', look:p, line:"and this one is priceless. it's you" });
+  }
   [-1,1].forEach(s => { column(s*(HW-.45), -1.6); column(s*(HW-.45), -13); if (CONFIG.christmas) tree(s*(HW-1.7), -FL+2); });
-  const bg = new THREE.Group(); bg.position.set(0,4.2,-FL+.12); cur.add(bg);
-  gildedFrame(bg, 8.2, 4.2, .45);
-  screen = textPlane([{text:'♥', size:.7, y:.27, color:'#e4587f'},{text:'One last exhibit', size:.62, y:.56, color:'#3b1f35'},{text:'come closer', size:.36, y:.77, color:'#9b3f62', font:'Caveat, cursive'}], 8.2, 4.2, {bg:'#fff3ee', px:140});
-  screen.position.z = .1; bg.add(screen);
-  screen.userData = { click: () => walkTo(route(FX, screenZ+6.5), Math.PI), seg: segs.length-1 };
-  clickables.push(screen);
+  lastWall();
 }
+
+// The end wall: the last exhibit, with the words beside it (above it on a phone held upright)
+function lastWall(){
+  const end = new THREE.Group(); end.position.set(0,0,-FL+.12); end.userData.keep = true; cur.add(end);
+  const words = new THREE.Group(); words.position.y = 4.2; end.add(words);
+  const toEnd = () => walkTo(route(FX, screenZ+6.5), Math.PI), seg = segs.length-1;
+  const w = lastPic ? 4 : 8.2, h = lastPic ? 2.6 : 4.2;
+  gildedFrame(words, w, h, lastPic ? .24 : .45);
+  screen = textPlane(screenLines(...endWords(), '\u2665'), w, h, {bg:'#fff3ee', px:lastPic ? 190 : 140});
+  screen.position.z = .1; words.add(screen);
+  screen.userData = { click: toEnd, seg }; clickables.push(screen);
+  if (!lastPic) return;
+  const art = new THREE.Group(); end.add(art);
+  const a = lastPic.canvas.width/lastPic.canvas.height, ah = Math.min(3.7, 3.6/a), aw = ah*a;
+  gildedFrame(art, aw, ah, .3);
+  const pic = mesh(plane(aw,ah), basic({ map:picTexture(lastPic), toneMapped:false }), 0,0,.1, art);
+  pic.userData = { click: toEnd, after: () => showExtra(lastPic), seg }; clickables.push(pic);
+  const arrange = () => {
+    const tall = camera.aspect < 1, k = Math.min(1, camera.aspect/1.35);
+    art.position.set(tall ? 0 : -2.7*k, 3.8, 0); art.scale.setScalar(tall ? .82 : k);
+    words.position.set(tall ? 0 : 2.7*k, tall ? 6.6 : 3.8, 0); words.scale.setScalar(tall ? .68 : k);
+  };
+  arrange(); addEventListener('resize', arrange);
+}
+const endWords = () => ['One last exhibit', lastPic ? 'my favourite visitor' : 'come closer'];
+const screenLines = (a, b, icon) => [{text:icon, size:.6, y:.24, color:'#e4587f'},{text:a, size:.6, y:.56, color:'#3b1f35'},{text:b, size:.4, y:.8, color:'#9b3f62', font:'Caveat, cursive'}];
 
 /* merge everything that never moves, so even a phone can walk through comfortably */
 function bake(group){
@@ -1600,9 +1699,9 @@ function updateCamera(dt){
   if (!started){ pos.set(0, 3.4, camera.aspect < 1 ? 51 : 48); look.set(0, 4.8, 5); }
   else if (now < greetUntil){ const d = camera.aspect < 1 ? 4.6 : 3.3; pos.set(h.x-.55, 2.05, h.z+d); look.set(h.x-.55, 1.6, h.z); }
   else if (finale === 'flower' || finale === 'kiss' || finale === 'party'){
-    const wide = camera.aspect >= 1, d = finale === 'flower' ? (wide ? 3.7 : 4.6) : (wide ? 3.1 : 3.9);
+    const wide = camera.aspect >= 1, d = finale === 'flower' ? (wide ? 3.7 : 4.6) : (wide ? 3.8 : 4.2);
     const sway = finale === 'party' ? Math.sin(now*.22)*.75 : 0;
-    pos.set(FX + sway, 1.85, screenZ + 4 + d); look.set(FX, 1.4, screenZ + 4);
+    pos.set(FX + sway, 1.85, screenZ + 4 + d); look.set(FX, finale === 'flower' ? 1.4 : wide ? 1.85 : 2.15, screenZ + 4);      // on a phone, keep the words clear of the top button
   } else {
     keepInside = true;
     const free = performance.now() - dragging > 2500, s = atStop >= 0 ? stops[atStop] : null;
@@ -1645,9 +1744,10 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', e => {
   const tap = down && !down.moved; down = null;
-  if (!tap || !started || finale !== 'idle' || jumping) return;
+  if (!tap || !started || (finale !== 'idle' && finale !== 'party') || jumping) return;
   ray.setFromCamera({x:e.clientX/innerWidth*2-1, y:-e.clientY/innerHeight*2+1}, camera);
   const k = herSeg(), hit = ray.intersectObjects(clickables.filter(o => o.userData.seg === k), false)[0];
+  if (finale === 'party') return hit?.object.userData.after?.();      // after the kiss: a tap only looks closer
   if (hit) return hit.object.userData.click();
   const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(ground, p)) return;
   const g = segAt(p.x, p.z);
@@ -1715,7 +1815,8 @@ function updateFinale(dt){
 }
 
 function setScreen(a, b, icon){
-  const t = textPlane([{text:icon, size:.7, y:.24, color:'#e4587f'},{text:a, size:.62, y:.56, color:'#3b1f35'},{text:b, size:.4, y:.8, color:'#9b3f62', font:'Caveat, cursive'}], 8.2, 4.2, {bg:'#fff3ee', px:140});
+  const { width, height } = screen.geometry.parameters;
+  const t = textPlane(screenLines(a, b, icon), width, height, {bg:'#fff3ee', px:lastPic ? 190 : 140});
   screen.material.map.dispose(); screen.material.map = t.material.map; screen.material.needsUpdate = true;
 }
 
@@ -1738,7 +1839,7 @@ function walkAgain(){
   timers.forEach(clearTimeout); timers = [];
   hearts.concat(kisses).forEach(h => scene.remove(h.m)); hearts = []; kisses = []; party = false; asked = false;
   finale = 'idle'; gift.visible = false; handRose(you, 1); stopIdx = -1;
-  setScreen('One last exhibit', 'come closer', '♥'); $('#prev').classList.remove('hidden');
+  setScreen(...endWords(), '♥'); $('#prev').classList.remove('hidden');
   jump(0);
 }
 
