@@ -109,15 +109,45 @@ Every picture in here is a moment I would live again. Walk slowly. There is some
 
 Merry Christmas.`,
 
-  // Optional: captions by file name, for example  {"1.jpg": "Our first date"}
-  captions: {},
-  // Optional: list your files yourself, for example  ["beach.jpg","us.png"]
-  photos: [],
+  // The names of the six parts of the visit, and how many pictures hang in each of the five rooms
+  chapters: ["Sunny days in Paris","A day at the Louvre","Mirror, mirror","Under painted skies","Still my favourite","La salle d'amour"],
+  perRoom: [3,2,2,2,2],
+
+  // Your pictures, one of each scene, in the order she sees them. The other frames hold famous works.
+  // To add more, upload photos/22.jpg, photos/23.jpg and so on.
+  photos: [1,2,3, 4,6, 7,11, 19,20, 8,21].map(n => `photos/${n}.jpg`),
+  // The portrait across from the Mona Lisa. Swap the file for any picture of her.
+  portrait: "photos/portrait.jpg",
+
+  // For each picture: what the brass plate says, and what you say in front of it
+  captions: {
+    "1.jpg": ["Us and the pyramid", "we look like an old postcard here"],
+    "2.jpg": ["Sunny day, red lips", "those curls. i could look all day"],
+    "3.jpg": ["Kiss under the tower", "even the eiffel tower was watching"],
+    "4.jpg": ["Part of the collection", "i'd hang this one first"],
+    "5.jpg": ["Hand in hand", "never letting go of that hand"],
+    "6.jpg": ["Better than Mona Lisa", "sorry Mona, you had competition"],
+    "7.jpg": ["Posing with the statues", "even the statue wanted to be in it"],
+    "8.jpg": ["The angels saw it", "not part of the official visit"],
+    "9.jpg": ["Do not touch", "kissing was not on the audio guide"],
+    "10.jpg": ["Mirror, take one", "everyone else is just background"],
+    "11.jpg": ["Us, in the mirror", "hiding behind your phone again"],
+    "12.jpg": ["Mirror, take three", "i couldn't help it"],
+    "13.jpg": ["Caught in the mirror", "my favourite reflection"],
+    "14.jpg": ["Do not disturb", "your hand right there. i love it"],
+    "15.jpg": ["Under a painted sky", "that ceiling, and you"],
+    "16.jpg": ["My favourite ceiling", "you smiled and i forgot the ceiling"],
+    "17.jpg": ["Head over heels", "literally head over heels for you"],
+    "18.jpg": ["Stolen kiss", "worth the stiff neck"],
+    "19.jpg": ["Worth a fresco", "they should have painted this one"],
+    "20.jpg": ["The pout", "that face. every time"],
+    "21.jpg": ["Merry Christmas, us", "my favourite light is not on the tree"],
+  },
 
   christmas: true,   // tree and presents
-  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#3b352f", top:"#56564f", pants:"#1d1b1d", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#6e3f24",
+  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#383b41", top:"#434548", pants:"#2e4770", scarf:"#efe8d8", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#6e3f24",
           curly:false },   // true = curly hair
-  you:  { skin:"#cc9873", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true },
+  you:  { skin:"#cc9873", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true, glasses:true },
 
   // How many exhibits "Next" shows in each stage before moving on.
   // 0 = the whole long visit. 2 = a short one. ("Skip stage" jumps ahead at any time.)
@@ -211,7 +241,7 @@ const PLAQUES = ["A very good day","The way you look","Proof that I am lucky","U
 
 function captionFor(file, i){
   const base = file.split('/').pop();
-  if (CONFIG.captions[base]) return CONFIG.captions[base];
+  if (CONFIG.captions[base]) return CONFIG.captions[base][0];
   let n = base.replace(/\.[^.]+$/,'').replace(/^\d+\s*[-_.)]\s*/,'').replace(/[_]+/g,' ').trim();
   const camera = /^(img|dsc|pxl|mvimg|photo|image|screenshot|screen shot|whatsapp|snapchat|signal|fb)\b|^[\d\s().-]+$|\d{5,}|^[0-9a-f-]{16,}$/i;
   return (!n || camera.test(n) || camera.test(base)) ? PLAQUES[i % PLAQUES.length] : n;
@@ -227,24 +257,33 @@ function placeholder(i){
   return c;
 }
 
+async function loadPicture(f, i){
+  const img = await loadImg(enc(f)); if (!img) return null;
+  const k = Math.min(1, (small ? 1024 : 2048) / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return { canvas:c, url:enc(f), caption:captionFor(f, i), say:CONFIG.captions[f.split('/').pop()]?.[1] };
+}
+
+let portrait = null;
 async function getPhotos(progress){
-  let files = CONFIG.photos.length ? CONFIG.photos : await fromGitHub();
-  if (!files.length) files = await byNumber();
-  files = files.filter(f => !/^(music|favicon|icon)/i.test(f.split('/').pop()))
-               .sort((a,b) => a.split('/').pop().localeCompare(b.split('/').pop(), undefined, {numeric:true}));
-  const out = []; let done = 0;
-  const max = small ? 1024 : 2048;
-  for (const f of files){          // one at a time, so phones do not run out of memory
-    const url = enc(f);
-    const img = await loadImg(url);
-    progress(++done / files.length);
-    if (!img) continue;
-    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth*s); c.height = Math.round(img.naturalHeight*s);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    out.push({ canvas:c, url, caption: captionFor(f, out.length) });
+  let files = CONFIG.photos.slice();
+  if (files.length && await loadImg(enc(files[0]))){          // the list above, plus any numbered pictures added since
+    for (let n = 1 + Math.max(0, ...files.map(f => parseInt(f.split('/').pop()) || 0)); n <= 80 && await loadImg(`photos/${n}.jpg`); n++) files.push(`photos/${n}.jpg`);
+  } else {                                                    // otherwise take whatever pictures are there
+    files = await fromGitHub();
+    if (!files.length) files = await byNumber();
+    files = files.filter(f => !/^(music|favicon|icon|portrait)/i.test(f.split('/').pop()))
+                 .sort((a,b) => a.split('/').pop().localeCompare(b.split('/').pop(), undefined, {numeric:true}));
   }
+  const out = []; let done = 0;
+  for (const f of files){          // one at a time, so phones do not run out of memory
+    const pic = await loadPicture(f, out.length);
+    progress(++done / files.length);
+    if (pic) out.push(pic);
+  }
+  if (out.length && CONFIG.portrait){ portrait = await loadPicture(CONFIG.portrait, 0); if (portrait) portrait.caption = 'portrait of you'; }
   if (!out.length) for (let i = 0; i < 9; i++){ const c = placeholder(i); out.push({canvas:c, url:c.toDataURL(), caption:PLAQUES[i%8], fake:true}); progress((i+1)/9); }
   return out;
 }
@@ -336,13 +375,13 @@ function wallMat(key, side=THREE.FrontSide){        // key: a wall colour, or 'l
 }
 
 /* ---------- what hangs in each stage ---------- */
-const STAGES = ["The beginning","Little moments","Our adventures","Laughing with you","Still my favourite","La salle d'amour"];
+const STAGES = CONFIG.chapters;
 const ROOMS = [
-  { wall:'#6d1622', art:['cythera','jardiniere'], prop:'bench' },
-  { wall:'#1f4a3d', art:['lace','anne'],          prop:'rose' },
-  { wall:'#7a5a22', art:['astronomer','ferronniere'], prop:'heart' },
-  { wall:'#4a2147', art:['cards','castiglione'],  prop:'busts' },
-  { wall:'#2c4660', art:['horatii','recamier'],   prop:'bench' },
+  { wall:'#6d1622', art:['cythera','swing','jardiniere'], prop:'bench' },
+  { wall:'#1f4a3d', art:['lace','pearl','anne','baptist'], prop:'rose' },
+  { wall:'#7a5a22', art:['astronomer','lender','ferronniere','fortune'], prop:'heart' },
+  { wall:'#4a2147', art:['cards','klimt','castiglione','psyche'], prop:'busts' },
+  { wall:'#2c4660', art:['horatii','louis','recamier','pierrot'], prop:'bench' },
 ];
 const LAST_WALL = '#16244a';
 const HALLS = [     // the corner halls: each one turns the walk and holds two great works
@@ -366,8 +405,31 @@ const ART = {
   coronation:{ t:"The Coronation of Napoleon", by:"Jacques-Louis David", a:1.58, wiki:["The Coronation of Napoleon"], line:"one day I'll find you a crown that big" },
   raft:{ t:"The Raft of the Medusa", by:"Théodore Géricault", a:1.46, wiki:["The Raft of the Medusa"], line:"me, waiting for your reply" },
   cana:{ t:"The Wedding Feast at Cana", by:"Paolo Veronese", a:1.47, wiki:["The Wedding Feast at Cana (Veronese)","The Wedding at Cana (Veronese)","The Wedding Feast at Cana","The Wedding at Cana"], line:"130 guests, and I'd only want to sit next to you" },
+  swing:{ t:"The Swing", by:"Fragonard", a:.8, wiki:["The Swing (Fragonard)"], line:"I'd push you on that swing all afternoon" },
+  pearl:{ t:"Girl with a Pearl Earring", by:"Vermeer", a:.86, wiki:["Girl with a Pearl Earring"], line:"I think she borrowed your earring" },
+  baptist:{ t:"Saint John the Baptist", by:"Leonardo da Vinci", a:.82, wiki:["Saint John the Baptist (Leonardo)"], line:"nice curls. yours are better" },
+  lender:{ t:"The Money Changer and His Wife", by:"Quentin Matsys", a:.95, wiki:["The Money Changer and His Wife","The Moneylender and His Wife"], line:"he counts coins. I count days with you" },
+  fortune:{ t:"The Fortune Teller", by:"Caravaggio", a:1.3, wiki:["The Fortune Teller (Caravaggio)"], line:"she read my palm. it just says your name" },
+  klimt:{ t:"The Kiss", by:"Gustav Klimt", a:1, wiki:["The Kiss (Klimt)"], line:"they copied our move" },
+  psyche:{ t:"Psyche Revived by Cupid's Kiss", by:"Antonio Canova", a:1.1, wiki:["Psyche Revived by Cupid's Kiss"], line:"still about to kiss. we're much faster" },
+  louis:{ t:"Portrait of Louis XIV", by:"Hyacinthe Rigaud", a:.7, wiki:["Portrait of Louis XIV"], line:"they called him the Sun King. he never met you" },
+  pierrot:{ t:"Pierrot", by:"Watteau", a:.81, wiki:["Pierrot (Watteau)"], line:"me, waiting outside the fitting room" },
   mona:{ t:"Mona Lisa", by:"Leonardo da Vinci", a:.69, wiki:["Mona Lisa"], line:"everyone queues for her. I'd queue for you" },
 };
+const WALL = [
+  ["The Starry Night","Van Gogh",1.25], ["Bal du moulin de la Galette","Renoir",1.34], ["Dance at Bougival","Renoir",.55],
+  ["The Birth of Venus","Botticelli",1.6], ["Impression, Sunrise","Monet",1.3], ["Girl with a Watering Can","Renoir",.73,"A Girl with a Watering Can"],
+  ["Lady with an Ermine","Leonardo da Vinci",.74], ["Café Terrace at Night","Van Gogh",.81], ["The Night Watch","Rembrandt",1.2],
+  ["Paris Street; Rainy Day","Caillebotte",1.3], ["The Milkmaid","Vermeer",.9,"The Milkmaid (Vermeer)"], ["The Great Wave off Kanagawa","Hokusai",1.47],
+  ["Luncheon of the Boating Party","Renoir",1.33], ["Primavera","Botticelli",1.55,"Primavera (Botticelli)"], ["Las Meninas","Velázquez",.87],
+  ["Sunflowers","Van Gogh",.8,"Sunflowers (Van Gogh series)"], ["A Sunday on La Grande Jatte","Seurat",1.48,"A Sunday Afternoon on the Island of La Grande Jatte"],
+  ["Wanderer above the Sea of Fog","Friedrich",.8], ["The Creation of Adam","Michelangelo",2.1], ["Almond Blossoms","Van Gogh",1.26],
+  ["The School of Athens","Raphael",1.35], ["The Gleaners","Millet",1.33], ["The Arnolfini Portrait","Jan van Eyck",.73,"Arnolfini Portrait"],
+  ["Woman with a Parasol","Monet",.81,"Woman with a Parasol – Madame Monet and Her Son"], ["View of Delft","Vermeer",1.2],
+  ["The Fighting Temeraire","Turner",1.34], ["The Umbrellas","Renoir",.64,"The Umbrellas (Renoir)"], ["The Hay Wain","Constable",1.42],
+  ["Dance in the Country","Renoir",.5], ["The Hunters in the Snow","Bruegel",1.38], ["The Blue Boy","Gainsborough",.69],
+  ["The Tower of Babel","Bruegel",1.36,"The Tower of Babel (Bruegel)"],
+].map(([t,by,a,page]) => ({ t, by, a, wiki:[page || t] }));
 const SCULPT = {
   venus:{ t:"Venus de Milo", by:"Greece, around 100 BC", line:"she lost her arms. I'd never let go of you with mine" },
   sphinx:{ t:"The Great Sphinx of Tanis", by:"Ancient Egypt", line:"4,000 years old and still less mysterious than you" },
@@ -376,10 +438,10 @@ const SCULPT = {
 };
 
 /* the real paintings are fetched from Wikipedia while you look around; until then a title card hangs in each frame */
-function artCard(e){
-  const w = e.a >= 1 ? 960 : Math.round(960*e.a), h = Math.round(w/e.a);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0,0,w,h); gr.addColorStop(0,'#5a3b2a'); gr.addColorStop(.55,'#2b1c1c'); gr.addColorStop(1,'#1c1a2e');
+function artCard(e, size){
+  const w = e.a >= 1 ? 960 : Math.round(960*e.a), h = Math.round(w/e.a), k = size/960;
+  const c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k);
+  const g = c.getContext('2d'); g.scale(k,k); const gr = g.createLinearGradient(0,0,w,h); gr.addColorStop(0,'#5a3b2a'); gr.addColorStop(.55,'#2b1c1c'); gr.addColorStop(1,'#1c1a2e');
   g.fillStyle = gr; g.fillRect(0,0,w,h); g.strokeStyle = '#e0b46888'; g.lineWidth = 5; g.strokeRect(22,22,w-44,h-44);
   g.textAlign = 'center'; g.fillStyle = '#f4dfc0'; g.font = '72px Gloock, Georgia, serif';
   const lines = ['']; e.t.split(' ').forEach(word => { const next = (lines.at(-1) + ' ' + word).trim(); if (g.measureText(next).width > w*.8 && lines.at(-1)) lines.push(word); else lines[lines.length-1] = next; });
@@ -387,28 +449,51 @@ function artCard(e){
   g.fillStyle = '#e0b468'; g.font = '60px Caveat, cursive'; g.fillText(e.by, w/2, h/2 + lines.length*42 + 56);
   return c;
 }
-function prepareArt(e){
+const wanted = [];                                  // in the order you walk past them
+function prepareArt(e, big=true){
   if (e.canvas) return;
-  e.canvas = artCard(e);
+  e.px = big ? 960 : small ? 330 : 500;             // picture width to ask Wikipedia for
+  e.canvas = artCard(e, big ? (small ? 720 : 960) : e.px); wanted.push(e);
   e.tex = new THREE.CanvasTexture(e.canvas); e.tex.colorSpace = THREE.SRGBColorSpace; e.tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   e.look = { get url(){ return e.src || e.canvas.toDataURL(); }, caption:`${e.t}, ${e.by}` };
 }
+async function askWiki(params){
+  const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages&piprop=thumbnail&pilimit=50&${params}`);
+  return (await r.json()).query;
+}
+function paint(e, url, tries=0){
+  return new Promise(done => {
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => { const c = e.canvas, g = c.getContext('2d');
+      const off = (img.width/img.height) / (c.width/c.height), fit = off > 1.18 || off < .85;     // never crop a lot off a painting
+      const k = (fit ? Math.min : Math.max)(c.width/img.width, c.height/img.height);
+      g.setTransform(1,0,0,1,0,0); g.fillStyle = '#17100f'; g.fillRect(0,0,c.width,c.height);
+      g.drawImage(img, (c.width-img.width*k)/2, (c.height-img.height*k)/2, img.width*k, img.height*k); e.tex.needsUpdate = true; e.src = url; done(); };
+    img.onerror = () => tries < 2 ? setTimeout(() => paint(e, url, tries+1).then(done), 2000*(tries+1)) : done();
+    img.src = url;
+  });
+}
 async function loadArt(){
-  const list = Object.values(ART).filter(e => e.canvas);
-  try{
-    const titles = encodeURIComponent(list.flatMap(e => e.wiki).join('|'));
-    const q = (await (await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pilimit=50&pithumbsize=960&titles=${titles}`)).json()).query;
-    const moved = {}; [...(q.normalized||[]), ...(q.redirects||[])].forEach(x => moved[x.from] = x.to);
-    const src = {}; q.pages.forEach(p => { if (p.thumbnail) src[p.title] = p.thumbnail.source; });
-    for (const e of list){
-      const hit = e.wiki.map(t => { for (let i=0;i<4 && moved[t];i++) t = moved[t]; return src[t]; }).find(Boolean);
-      if (!hit) continue;
-      const img = new Image(); img.crossOrigin = 'anonymous';
-      img.onload = () => { const c = e.canvas, k = Math.max(c.width/img.width, c.height/img.height);
-        c.getContext('2d').drawImage(img, (c.width-img.width*k)/2, (c.height-img.height*k)/2, img.width*k, img.height*k); e.tex.needsUpdate = true; e.src = hit; };
-      img.src = hit;
+  for (const px of new Set(wanted.map(e => e.px))){
+    const list = wanted.filter(e => e.px === px);
+    for (let i=0;i<list.length;i+=20){
+      const group = list.slice(i, i+20);
+      try{
+        const q = await askWiki(`redirects=1&pithumbsize=${px}&titles=${encodeURIComponent(group.flatMap(e => e.wiki).join('|'))}`);
+        const moved = {}; [...(q.normalized||[]), ...(q.redirects||[])].forEach(x => moved[x.from] = x.to);
+        const src = {}; q.pages.forEach(p => { if (p.thumbnail) src[p.title] = p.thumbnail.source; });
+        group.forEach(e => e.found = e.wiki.map(t => { for (let n=0;n<4 && moved[t];n++) t = moved[t]; return src[t]; }).find(Boolean));
+      }catch(err){}
     }
-  }catch(err){}
+  }
+  for (const e of wanted.filter(e => !e.found)){       // a page that moved: search for the painting instead
+    try{ const q = await askWiki(`generator=search&gsrlimit=1&pithumbsize=${e.px}&gsrsearch=${encodeURIComponent(e.t + ' ' + e.by + ' painting')}`);
+      e.found = q.pages[0].thumbnail.source; }catch(err){}
+  }
+  let next = 0;                                        // four at a time, nearest rooms first
+  const taken = new Set();                             // never the same file in two frames
+  await Promise.all([0,1,2,3].map(async () => { while (next < wanted.length){ const e = wanted[next++];
+    const file = e.found && e.found.replace(/\/\d+px-[^\/]*$/, ''); if (file && !taken.has(file)){ taken.add(file); await paint(e, e.found); } } }));
 }
 
 let photos = [], stops = [], segs = [], colliders = [], clickables = [], walkR = [], camR = [], pillars = [];
@@ -487,31 +572,30 @@ const atWall = (side, z) => ({ c:[side*(HW-STAND), z], d:[side,0], her:[side*(HW
 
 function memory(p, label, side, z){
   const i = stops.length;
-  const { g, w, h } = hang(picTexture(p), p.canvas.width/p.canvas.height, side, z, 3.35, 3.3, 2.6, .28, () => goTo(i, true));
+  const { g, w, h } = hang(picTexture(p), p.canvas.width/p.canvas.height, side, z, 3.7, 3.3, 2.6, .28, () => goTo(i, true));
   mesh(plane(w+2.6, h+3.4), washMat, 0, .4, -.04, g);
-  mesh(cyl(.06,.06,Math.min(w,1.4)), brass, 0, h/2+.62, .5, g).rotation.z = Math.PI/2;
-  mesh(box(.05,.05,.5), brass, 0, h/2+.62, .26, g);
   glow('#ffd9a0', 1.4, 0, h/2+.45, .45, .4, g);
   const plate = textPlane([{text:p.caption, size:.17, y:.38},{text:label, size:.1, y:.76, color:'#e0b468', font:'Karla, sans-serif'}], 2.2, .55, {bg:'#1b0f16', px:160});
-  plate.position.set(0, -h/2-.72, .12); g.add(plate);
-  addStop({ ...atWall(side, z), kind:'photo', look:p, line: LINES[i % LINES.length] });
+  plate.position.set(0, h/2+.64, .14); g.add(plate);
+  addStop({ ...atWall(side, z), camH:3.8, kind:'photo', look:p, line: p.say || LINES[i % LINES.length] });
 }
 function masterwork(e, side, z){               // a famous painting on the wall of a room
   prepareArt(e);
   const i = stops.length;
-  const { g, w, h } = hang(e.tex, e.a, side, z, 3.45, 4.2, 3, .34, () => goTo(i, true));
+  const { g, w, h } = hang(e.tex, e.a, side, z, 3.65, 4.2, 2.8, .34, () => goTo(i, true));
   mesh(plane(w+2.8, h+3), washMat, 0, .4, -.04, g);
   glow('#ffd9a0', 1.6, 0, h/2+.6, .5, .35, g);
   const plate = textPlane([{text:e.t, size:.17, y:.36},{text:e.by, size:.17, y:.75, color:'#e0b468', font:'Caveat, cursive'}], 2.8, .6, {bg:'#1b0f16'});
-  plate.position.set(0, -h/2-.78, .12); g.add(plate);
+  plate.position.set(0, h/2+.72, .14); g.add(plate);
   rope(z-1.1, side*(HW-1.2), .8); rope(z+1.1, side*(HW-1.2), .8);
-  addStop({ ...atWall(side, z), kind:'art', look:e.look, line:e.line });
+  addStop({ ...atWall(side, z), camH:3.7, kind:'art', look:e.look, line:e.line });
 }
-function smallOnes(side, z, k){                 // a second row above, hung close together like the old palace galleries
-  [-1,1].forEach((d,j) => { const q = photos[(k + 1 + j*3) % photos.length];
-    hang(picTexture(q), q.canvas.width/q.canvas.height, side, z + d*1.32, 6.55 + (j? .12:-.06), 1.85, 1.7, .16, () => showExtra(q)); });
+let hungAbove = 0;
+function above(side, z){                         // a famous painting higher up the wall
+  const e = WALL[hungAbove++]; if (!e) return;
+  prepareArt(e, false);
+  hang(e.tex, e.a, side, z, 7.15, 3, 1.75, .16, () => showExtra(e.look));
 }
-
 function pillar(x, z){ const [wx,wz] = toWorld(segs.at(-1), x, z); pillars.push({x:wx, z:wz}); }     // the camera steers round these
 function column(x, z){
   pillar(x, z);
@@ -852,7 +936,7 @@ function courtyard(start, end){
     for (const z of [12,44]){ mesh(cyl(.07,.1,3.2), std('#1c1a22'), s*8,1.6,z); mesh(ball(.24), cached('lamp', () => basic({color:'#ffe6b0'})), s*8,3.35,z); glow('#ffc877', 2.4, s*8,3.35,z, .6); } });
 }
 
-function favourite(){ return photos.find(p => /fav|mona|best/i.test(decodeURIComponent(p.url.split('/').pop()||''))) || photos[0]; }
+function favourite(){ return portrait || photos.find(p => /fav|mona|best/i.test(decodeURIComponent(p.url.split('/').pop()||''))) || photos[0]; }
 function finalRoom(prevWall){
   arch(0, prevWall, LAST_WALL, STAGES[5]);
   sideWalls(FL, LAST_WALL); floorAndRoof(FL); floorSpace(segs.at(-1), FL, 1.6);
@@ -860,19 +944,19 @@ function finalRoom(prevWall){
   // the Mona Lisa behind her glass, and across from her the only portrait that beats it
   const m = ART.mona; prepareArt(m);
   let i = stops.length;
-  const a = hang(m.tex, m.a, -1, -5, 3.35, 2.4, 2.9, .4, (k => () => goTo(k, true))(i));
+  const a = hang(m.tex, m.a, -1, -5, 3.65, 2.4, 2.9, .4, (k => () => goTo(k, true))(i));
   mesh(plane(a.w+1.4,a.h+1.4), std('#cfe4ff',{transparent:true,opacity:.07,roughness:.02,envMapIntensity:2,depthWrite:false}), 0,0,.45, a.g);
   const p1 = textPlane([{text:m.t, size:.2, y:.36},{text:m.by, size:.17, y:.76, color:'#e0b468', font:'Caveat, cursive'}], 2.4,.6, {bg:'#1b0f16'});
-  p1.position.set(0,-a.h/2-.85,.12); a.g.add(p1);
+  p1.position.set(0, a.h/2+.8, .14); a.g.add(p1);
   rope(-5, -(HW-1.3));
-  addStop({ ...atWall(-1,-5), kind:'art', look:m.look, line:m.line });
+  addStop({ ...atWall(-1,-5), camH:3.8, kind:'art', look:m.look, line:m.line });
   const p = favourite(); i = stops.length;
-  const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.35, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
+  const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.7, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
   mesh(plane(b.w+3.4,b.h+4), washMat, 0,.4,-.04, b.g);
   const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:'portrait of you', size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
-  p2.position.set(0,-b.h/2-.9,.12); b.g.add(p2);
+  p2.position.set(0, b.h/2+.8, .14); b.g.add(p2);
   rope(-8.3, HW-1.3);
-  addStop({ ...atWall(1,-8.3), kind:'photo', look:p, line:"and this one is priceless. it's you" });
+  addStop({ ...atWall(1,-8.3), camH:3.8, kind:'photo', look:p, line:"and this one is priceless. it's you" });
   [-1,1].forEach(s => { column(s*(HW-.45), -1.6); column(s*(HW-.45), -13); if (CONFIG.christmas) tree(s*(HW-1.7), -FL+2); });
   const bg = new THREE.Group(); bg.position.set(0,4.2,-FL+.12); cur.add(bg);
   gildedFrame(bg, 8.2, 4.2, .45);
@@ -921,7 +1005,10 @@ function skyAndSnow(){
 }
 
 function build(){
-  const n = photos.length, perRoom = Math.max(4, Math.ceil(n/5)), total = perRoom*5;
+  const n = photos.length;
+  let counts = CONFIG.perRoom;
+  if (!counts || counts.length !== 5 || counts.reduce((a,b) => a+b, 0) !== n)      // shared out evenly if the number changed
+    counts = [0,1,2,3,4].map(r => Math.floor(n/5) + (r < n%5 ? 1 : 0));
   let s = segment('yard', 0,0,0, 0, 0);
   courtyard(5, 52);
   if (CONFIG.christmas) tree(-HW+2.5, 7.5);
@@ -929,7 +1016,9 @@ function build(){
   doorway(s, 0, 5, 0, -1);
   let ox = 0, oz = 5, th = 0, shown = 0, prevWall = ROOMS[0].wall;
   ROOMS.forEach((room, r) => {
-    const slots = Array(perRoom).fill('photo'); slots.splice(1,0,room.art[0]); slots.splice(slots.length-1,0,room.art[1]);
+    const mine = counts[r], paintings = Math.min(room.art.length, Math.max(2, 6 - mine)), places = mine + paintings;
+    const ours = new Set(Array.from({length:mine}, (_,i) => Math.floor(i*places/mine))), works = [...room.art];
+    const slots = Array.from({length:places}, (_,k) => ours.has(k) ? 'photo' : works.shift());     // yours spread between the famous ones
     const E = r === 0 ? 8 : 4.6, half = Math.floor(slots.length/2), GAP = 4.6;
     const at = k => -(E + k*STEP + (k >= half ? GAP : 0));
     const len = -at(slots.length-1) + 5;
@@ -938,9 +1027,9 @@ function build(){
     sideWalls(len, room.wall); floorAndRoof(len); floorSpace(s, len);
     slots.forEach((slot, k) => {
       const side = k%2 ? 1 : -1, z = at(k);
-      if (slot === 'photo'){ memory(photos[shown % n], `memory ${shown+1} of ${total}`, side, z); shown++; }
+      if (slot === 'photo'){ memory(photos[shown], `memory ${shown+1} of ${n}`, side, z); shown++; }
       else masterwork(ART[slot], side, z);
-      smallOnes(side, z, shown + k + r*2);
+      above(side, z);
       if (k > 0 && k < slots.length-1) column(-side*(HW-.45), z);
     });
     const pz = (at(half-1) + at(half))/2;
@@ -1145,6 +1234,13 @@ function head(o, isHer, parent, stoneMat){
     }
     locks(g, hair, list);
   }
+  if (o.glasses && !stoneMat){                        // thin round frames
+    const wire = std('#8d7c5e', { roughness:.3, metalness:.85, envMapIntensity:1.3 });
+    const rod = pts => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), 20, .0032, 6), wire, 0,0,0, g);
+    [-1,1].forEach(s => { mesh(new THREE.TorusGeometry(.037,.0036,8,32), wire, s*.056,.002,.161, g).rotation.y = s*.12;
+      rod([[s*.092,.008,.156],[s*.133,.008,.112],[s*.158,.002,.02],[s*.16,-.022,-.022]]); });
+    rod([[-.02,.012,.162],[0,.022,.172],[.02,.012,.162]]);
+  }
   g.userData = { skin, open, shut };
   return g;
 }
@@ -1161,6 +1257,24 @@ function earmuffs(bag){          // white fluffy earmuffs hooked onto her bag
   });
   const band = new THREE.CatmullRomCurve3([[-.078,.005,.112],[-.066,.082,.108],[0,.125,.09],[.066,.082,.108],[.078,.005,.112]].map(a => new THREE.Vector3(...a)));
   mesh(new THREE.TubeGeometry(band, 28, .0125, 8), fur, 0,0,0, bag);
+}
+function scarf(hips, wool){       // long cream scarf, hanging open over her coat
+  const coat = [[.66,.11],[.62,.17],[.54,.205],[.44,.19],[.3,.17],[.14,.155],[-.05,.2],[-.2,.235]];     // height, width of the coat there
+  const front = (x,y) => { let i = coat.findIndex(c => y >= c[0]); if (i < 0) i = coat.length-1;
+    const a = coat[Math.max(0,i-1)], b = coat[i], t = a === b ? 0 : clamp((y-a[0])/(b[0]-a[0]), 0, 1), r = a[1] + (b[1]-a[1])*t;
+    return Math.max(Math.sqrt(Math.max(0, r*r - x*x))*.68 + .02, y > .36 ? .158 : 0); };
+  mesh(new THREE.TorusGeometry(.066,.027,10,32), wool, 0,.712,.004, hips).rotation.x = Math.PI/2 + .12;
+  [[-1,-.1],[1,.0]].forEach(([s,end]) => {
+    const ys = [.715,.68,.62,.54,.44,.34,.24,.14,.05,end].filter((y,i,a) => i === a.length-1 || y > end);
+    const pos = [], idx = [];
+    ys.forEach((y,i) => { const x = s*(.052 + .026*Math.min(1,(.72-y)*2.5)), w = y > .66 ? .05 : .064, z = y > .66 ? .092 + (.715-y)*1.6 : front(x,y);
+      pos.push(x-w/2, y, z, x+w/2, y, z);
+      if (i) idx.push(i*2-2, i*2, i*2-1, i*2-1, i*2, i*2+1); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    mesh(g, wool, 0,0,0, hips);
+    const [x0,, z0, x1] = pos.slice(-6);
+    for (let k=0;k<7;k++) mesh(box(.0045,.055,.004), wool, x0 + (x1-x0)*(k+.5)/7, end-.026, z0, hips);      // fringe
+  });
 }
 function sneaker(knee, o){       // chunky white running shoe with grey suede panels
   const g = new THREE.Group(); g.position.y = -.5; g.scale.setScalar(1.1); knee.add(g);      // the sole rests on the floor
@@ -1186,7 +1300,8 @@ function person(o, isHer){
                       : std(o.jacket,{roughness:.95, side:THREE.DoubleSide});
   const limb = (parent, x, y, len, r, mat) => { const j = new THREE.Group(); j.position.set(x,y,0); parent.add(j); mesh(capsule(r, len-r*.6), mat, 0,-len/2,0, j); return j; };
   const legs = [-1,1].map(s => { const thigh = limb(hips, s*.095, 0, .48, .078, pants); const knee = limb(thigh, 0,-.48, .4, .056, pants);
-    mesh(cyl(isHer?.061:.064, isHer?.056:.062, .18), pants, 0, isHer?-.33:-.35, 0, knee);
+    if (isHer) mesh(cyl(.064,.08,.44), pants, 0,-.21,0, knee);                    // wide-leg jeans
+    else mesh(cyl(.064,.062,.18), pants, 0,-.35,0, knee);
     mesh(cyl(.047,.047,.09,14), std('#f4f3ef',{roughness:1}), 0,-.41,-.008, knee);           // sock
     sneaker(knee, o); return {thigh, knee}; });
   const lathe = (pts, mat, gap=0) => { const m = mesh(new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(...a)), 48, gap, Math.PI*2-gap*2), mat, 0,0,0, hips); m.scale.z = .68; return m; };
@@ -1199,9 +1314,11 @@ function person(o, isHer){
     const v = new THREE.Shape(); v.moveTo(-.062,0); v.lineTo(.062,0); v.lineTo(0,-.27); v.closePath();
     mesh(new THREE.ShapeGeometry(v), knit, 0,.655,.13, hips).rotation.x = -.08;
     mesh(cyl(.062,.07,.11), knit, 0,.715,0, hips);
-    [-1,1].forEach(s => flap([[s*.05,.035],[s*.175,-.05],[s*.11,-.1],[s*.155,-.14],[s*.008,-.3]], outer, 0,.655,.128).rotation.x = -.07);
-    const button = std('#141010',{roughness:.25, envMapIntensity:1});
-    [[.22,.112],[.08,.114],[-.07,.14]].forEach(([y,z]) => [-.055,.055].forEach(x => mesh(ball(.018,12,10), button, x,y,z, hips).scale.z = .5));
+    scarf(hips, std(o.scarf, { roughness:1, side:THREE.DoubleSide, emissive:o.scarf, emissiveIntensity:.06 }));
+    [-1,1].forEach(s => flap([[s*.05,.008],[s*.175,-.05],[s*.11,-.1],[s*.155,-.14],[s*.008,-.3]], outer, 0,.655,.128).rotation.x = -.07);
+    const belt = mesh(new THREE.TorusGeometry(.161,.016,8,40,Math.PI), outer, 0,.13,0, hips);      // tied at the back
+    belt.scale.y = .7; belt.rotation.set(Math.PI/2, 0, Math.PI);
+    [-1,1].forEach(s => mesh(box(.032,.15,.012), outer, s*.028,.06,-.122, hips).rotation.set(.12, 0, s*.22));
     [-1,1].forEach(s => mesh(box(.11,.016,.055), outer, s*.165,.628,0, hips).rotation.z = -s*.4);
   } else {                                      // open suede jacket over a cream sweater
     const knit = std(o.top,{roughness:1});
