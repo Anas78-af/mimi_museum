@@ -57,14 +57,6 @@ h1,h2{font-family:Gloock,Georgia,serif;font-weight:400}
 #look figcaption{font-family:Caveat,cursive;font-size:28px;text-align:center}
 #letterPaper{background:var(--paper);color:var(--ink);max-width:520px;width:100%;max-height:82vh;overflow:auto;padding:36px 34px;border-radius:4px;font-family:Caveat,cursive;font-size:25px;line-height:1.4;white-space:pre-line;box-shadow:0 30px 90px #000}
 
-#ask{position:fixed;inset:0;z-index:18;display:flex;align-items:center;justify-content:center;padding:16px;background:#0d0b2299;animation:in .8s}
-#card{background:radial-gradient(circle at 50% 0,#fff,var(--paper));color:var(--ink);width:min(620px,100%);min-height:430px;border-radius:26px;border:6px double var(--brass);text-align:center;padding:26px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden}
-#card svg{width:120px;height:130px}
-#card h2{font-size:clamp(28px,6vw,44px);line-height:1.15}
-#tease{font-family:Caveat,cursive;font-size:25px;min-height:32px;color:#9b3f62}
-#btns{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;width:100%}
-#yes{background:var(--rose);color:#fff;font-weight:700;border-radius:60px;font-size:20px;padding:14px 38px;box-shadow:0 8px 0 #a92f55;max-width:100%;transition:all .35s cubic-bezier(.3,1.6,.5,1)}
-#no{background:#eadcd9;color:var(--ink);border-radius:40px;font-size:16px;padding:11px 24px;transition:all .25s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -96,26 +88,18 @@ h1,h2{font-family:Gloock,Georgia,serif;font-weight:400}
 
 <div id="look" class="modal hidden" role="dialog" aria-modal="true"><button class="pill x">Close</button><figure><img alt=""><figcaption></figcaption></figure></div>
 <div id="letter" class="modal hidden" role="dialog" aria-modal="true"><button class="pill x">Close</button><div id="letterPaper"></div></div>
-<div id="ask" class="hidden" role="dialog" aria-modal="true">
-  <div id="card">
-    <div id="bunnyB"></div>
-    <h2 id="q"></h2>
-    <div id="tease" aria-live="polite"></div>
-    <div id="btns"><button id="yes">Yes</button><button id="no">No</button></div>
-  </div>
-</div>
 
 <script>
 /* =====================================================================
    YOUR SETTINGS. Everything here is optional, the museum works as is.
    ===================================================================== */
 const CONFIG = {
-  herName: "My love",
-  yourName: "Me",
+  herTag: "Me",          // written over her head (she is the one visiting)
+  hisTag: "My love",     // written over your head
   title: "The Museum of Us",
 
-  proposal: false,   // true = "Will you marry me?" with a ring. false = "Will you be mine forever?" with a rose.
-  question: "",      // write your own final question here if you like
+  finalTitle: "I love you",        // written on the last wall during the kiss
+  finalLine: "Merry Christmas",
 
   letter: `My love,
 
@@ -131,9 +115,9 @@ Merry Christmas.`,
   photos: [],
 
   christmas: true,   // tree and presents
-  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#3b352f", top:"#56564f", pants:"#1d1b1d", shoes:"#1a1414", bag:"#6e3f24",
+  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#3b352f", top:"#56564f", pants:"#1d1b1d", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#6e3f24",
           curly:false },   // true = curly hair
-  you:  { skin:"#cc9873", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#ece7de", beard:true },
+  you:  { skin:"#cc9873", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true },
 
   // How many exhibits "Next" shows in each stage before moving on.
   // 0 = the whole long visit. 2 = a short one. ("Skip stage" jumps ahead at any time.)
@@ -168,11 +152,11 @@ const bunny = `<svg viewBox="0 0 110 120" aria-hidden="true"><g stroke="#7a3a55"
 <path d="M50 68q5 5 10 0" fill="none" stroke="#3b1f35" stroke-width="2.4" stroke-linecap="round"/>
 <path d="M55 108c-22-13-17-30-7-28 4 1 6 4 7 6 1-2 3-5 7-6 10-2 15 15-7 28z" fill="#e4587f"/>
 <g fill="#fffaf7" stroke="#7a3a55" stroke-width="2.5"><circle cx="38" cy="93" r="7"/><circle cx="72" cy="93" r="7"/></g></svg>`;
-$('#bunnyA').innerHTML = bunny; $('#bunnyB').innerHTML = bunny;
+$('#bunnyA').innerHTML = bunny;
 $('#title').textContent = CONFIG.title;
-$('#who').textContent = `from ${CONFIG.yourName}, to ${CONFIG.herName}`;
+$('#who').textContent = 'made just for you';
 document.title = CONFIG.title;
-const QUESTION = CONFIG.question || (CONFIG.proposal ? "Will you marry me?" : "Will you be mine forever?");
+
 
 /* =====================================================================
    FINDING YOUR PHOTOS
@@ -846,7 +830,7 @@ function courtyard(start, end){
   [-1,1].forEach(s => { mesh(tiled(plane(L,11), 2, 1), side, s*23, 5.5, start+L/2).rotation.y = -s*Math.PI/2;
     mesh(box(1,2.2,L), std('#3b3a52'), s*23, 12, start+L/2); });
   mesh(new THREE.TorusGeometry(3.25,.18,10,48,Math.PI), brass, 0,3.6,start+.1);
-  const sign = textPlane([{text:CONFIG.title, size:.75, y:.4},{text:`for ${CONFIG.herName}`, size:.45, y:.8, color:'#ffd38a', font:'Caveat, cursive'}], 9, 2.2);
+  const sign = textPlane([{text:CONFIG.title, size:.75, y:.4},{text:'for you', size:.45, y:.8, color:'#ffd38a', font:'Caveat, cursive'}], 9, 2.2);
   sign.position.set(0,8.9,start+.15); cur.add(sign);
   doors = [-1,1].map(s => { const hinge = new THREE.Group(); hinge.position.set(s*3.2, 0, start-.15); hinge.userData.keep = true; cur.add(hinge);
     const d = mesh(box(3.2,6.85,.14), std('#4a2418',{roughness:.4}), -s*1.6, 3.42, 0, hinge);
@@ -885,7 +869,7 @@ function finalRoom(prevWall){
   const p = favourite(); i = stops.length;
   const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.35, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
   mesh(plane(b.w+3.4,b.h+4), washMat, 0,.4,-.04, b.g);
-  const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:`portrait of ${CONFIG.herName}`, size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
+  const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:'portrait of you', size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
   p2.position.set(0,-b.h/2-.9,.12); b.g.add(p2);
   rope(-8.3, HW-1.3);
   addStop({ ...atWall(1,-8.3), kind:'photo', look:p, line:"and this one is priceless. it's you" });
@@ -1165,15 +1149,46 @@ function head(o, isHer, parent, stoneMat){
   return g;
 }
 
+function earmuffs(bag){          // white fluffy earmuffs hooked onto her bag
+  const fur = std('#ffffff',{ roughness:1, emissive:'#ffffff', emissiveIntensity:.22 }), tuft = ball(.0135,7,5), m = new THREE.Matrix4();
+  [-1,1].forEach(s => {
+    const x = s*.07, y = -.03, z = .112;
+    mesh(ball(.046,18,14), fur, x,y,z, bag).scale.z = .66;
+    const hairs = new THREE.InstancedMesh(tuft, fur, 90);
+    for (let i=0;i<90;i++){ const v = 1 - (i+.5)/90*2, r = Math.sqrt(1-v*v), a = i*2.4, k = rnd(.8,1.25);
+      hairs.setMatrixAt(i, m.makeScale(k,k,k).setPosition(x + Math.cos(a)*r*.05, y + v*.052, z + Math.sin(a)*r*.033)); }
+    bag.add(hairs);
+  });
+  const band = new THREE.CatmullRomCurve3([[-.078,.005,.112],[-.066,.082,.108],[0,.125,.09],[.066,.082,.108],[.078,.005,.112]].map(a => new THREE.Vector3(...a)));
+  mesh(new THREE.TubeGeometry(band, 28, .0125, 8), fur, 0,0,0, bag);
+}
+function sneaker(knee, o){       // chunky white running shoe with grey suede panels
+  const g = new THREE.Group(); g.position.y = -.5; g.scale.setScalar(1.1); knee.add(g);      // the sole rests on the floor
+  const white = std(o.shoes,{roughness:.6, emissive:o.shoes, emissiveIntensity:.1}), grey = std(o.shoeGrey,{roughness:.95}), tread = std('#6c707a',{roughness:.8});
+  const profile = (pts, width, mat, bevel=.01) => {                  // pts: side view, [forward, up]
+    const sh = new THREE.Shape(); sh.moveTo(...pts[0]); pts.slice(1).forEach(q => sh.lineTo(...q)); sh.closePath();
+    const m = mesh(new THREE.ExtrudeGeometry(sh, { depth:width, bevelSize:bevel*.6, bevelThickness:bevel, bevelSegments:3 }), mat, width/2,0,0, g);
+    m.rotation.y = -Math.PI/2; return m; };
+  profile([[-.07,.006],[.128,.006],[.168,.014],[.18,.028],[.13,.02],[-.074,.02]], .1, tread, .007);
+  profile([[-.076,.022],[.12,.02],[.176,.032],[.174,.046],[.08,.044],[-.02,.054],[-.076,.064],[-.084,.04]], .1, white, .012);
+  profile([[-.068,.062],[-.07,.112],[-.05,.128],[-.012,.114],[.02,.126],[.08,.093],[.14,.07],[.166,.052],[.08,.046],[-.02,.054]], .08, white, .014);
+  profile([[.11,.048],[.124,.07],[.152,.064],[.174,.048]], .09, grey, .012);                 // toe
+  profile([[-.078,.064],[-.078,.11],[-.058,.126],[-.038,.106],[-.014,.058]], .094, grey, .009);   // heel
+  profile([[-.01,.058],[.03,.096],[.058,.09],[.092,.058],[.064,.05]], .098, grey, .008);       // side panel
+  [[.034,.123],[.056,.11],[.078,.099]].forEach(([z,y]) => mesh(box(.066,.008,.011), white, 0,y+.008,z, g).rotation.x = .5);   // laces
+  mesh(new THREE.TorusGeometry(.042,.011,8,20), grey, 0,.122,-.028, g).rotation.x = Math.PI/2 + .12;
+}
 function person(o, isHer){
   const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = .98; root.add(hips); scene.add(root);
   root.scale.setScalar(isHer ? .97 : 1.05);
-  const skin = skinMat(o, isHer), pants = std(o.pants,{roughness:.85}), shoe = std(o.shoes,{roughness:.4,envMapIntensity:.6});
+  const skin = skinMat(o, isHer), pants = std(o.pants,{roughness:.85});
   const outer = isHer ? new THREE.MeshPhysicalMaterial({ color:o.coat, roughness:.5, clearcoat:.3, clearcoatRoughness:.45, envMapIntensity:.9, side:THREE.DoubleSide })
                       : std(o.jacket,{roughness:.95, side:THREE.DoubleSide});
   const limb = (parent, x, y, len, r, mat) => { const j = new THREE.Group(); j.position.set(x,y,0); parent.add(j); mesh(capsule(r, len-r*.6), mat, 0,-len/2,0, j); return j; };
-  const legs = [-1,1].map(s => { const thigh = limb(hips, s*.095, 0, .48, .078, pants); const knee = limb(thigh, 0,-.48, .46, .062, pants);
-    mesh(cyl(isHer?.072:.064, isHer?.066:.062, .2), isHer?shoe:pants, 0,-.37,0, knee); mesh(capsule(.058,.13), shoe, 0,-.455,.055, knee).rotation.x = Math.PI/2; return {thigh, knee}; });
+  const legs = [-1,1].map(s => { const thigh = limb(hips, s*.095, 0, .48, .078, pants); const knee = limb(thigh, 0,-.48, .4, .056, pants);
+    mesh(cyl(isHer?.061:.064, isHer?.056:.062, .18), pants, 0, isHer?-.33:-.35, 0, knee);
+    mesh(cyl(.047,.047,.09,14), std('#f4f3ef',{roughness:1}), 0,-.41,-.008, knee);           // sock
+    sneaker(knee, o); return {thigh, knee}; });
   const lathe = (pts, mat, gap=0) => { const m = mesh(new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(...a)), 48, gap, Math.PI*2-gap*2), mat, 0,0,0, hips); m.scale.z = .68; return m; };
   mesh(ball(.15), pants, 0,0,0, hips).scale.set(1,.8,.75);
   const flap = (pts, mat, x,y,z) => { const sh = new THREE.Shape(); pts.forEach(([a,b],i) => i ? sh.lineTo(a,b) : sh.moveTo(a,b)); sh.closePath();
@@ -1206,12 +1221,13 @@ function person(o, isHer){
     mesh(ball(.04,14,12), skin, 0,-.315,0, el).scale.set(.7,1.3,1); mesh(capsule(.012,.035), skin, -s*.012,-.3,.032, el).rotation.x = .5; return {sh, el, s}; });
   if (isHer){                                   // her bag, worn across the body
     const bagMat = std(o.bag,{roughness:.42, envMapIntensity:.8});
-    const bag = new THREE.Group(); bag.position.set(-.27,.0,.04); bag.rotation.y = -.45; hips.add(bag);
+    const bag = new THREE.Group(); bag.position.set(-.29,-.05,.1); bag.rotation.y = -.55; hips.add(bag);
     const rr = new THREE.Shape(); rr.moveTo(-.11,-.09); rr.quadraticCurveTo(0,-.115,.11,-.09); rr.quadraticCurveTo(.135,-.01,.11,.07); rr.lineTo(-.11,.07); rr.quadraticCurveTo(-.135,-.01,-.11,-.09);
     mesh(new THREE.ExtrudeGeometry(rr,{depth:.07,bevelSize:.015,bevelThickness:.015}), bagMat, 0,0,-.035, bag);
     mesh(box(.235,.085,.11), bagMat, 0,.045,0, bag); mesh(box(.035,.035,.015), brass, 0,.01,.062, bag);
-    const strap = z => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.29,.07,.04*z],[-.18,.22,.145*z],[0,.4,.155*z],[.13,.58,.11*z],[.16,.65,0]].map(a => new THREE.Vector3(...a))), 24, .012, 6);
+    const strap = z => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.29,.02,.1+.035*z],[-.2,.2,.02+.145*z],[0,.4,.155*z],[.13,.58,.11*z],[.16,.65,0]].map(a => new THREE.Vector3(...a))), 24, .012, 6);
     mesh(strap(1), bagMat, 0,0,0, hips); mesh(strap(-1), bagMat, 0,0,0, hips);
+    earmuffs(bag);
   }
   const headG = new THREE.Group(); headG.position.y = .93; hips.add(headG);
   const face = head(o, isHer, headG);
@@ -1224,22 +1240,26 @@ function animate(p, t, dt){
   const s = walking ? Math.sin(p.phase) : 0;
   const k = 1 - Math.pow(.0005, dt);
   const set = (obj, x=0, z=0) => { obj.rotation.x += (x - obj.rotation.x)*k; obj.rotation.z += (z - obj.rotation.z)*k; };
-  let hipY = .98 + (walking ? Math.abs(Math.cos(p.phase))*.045 : Math.sin(t*2+p.phase)*.008), headX = 0, headZ = Math.sin(t*.8+p.phase)*.03;
+  let hipY = .98 + (walking ? Math.abs(Math.cos(p.phase))*.045 : Math.sin(t*2+p.phase)*.008), headX = 0, headZ = Math.sin(t*.8+p.phase)*.03, lean = 0, drop = 0;
   const L = p.legs, A = p.arms;
   let lt=[s*.6, -s*.6], lk=[Math.max(0,-Math.cos(p.phase))*.8*(walking?1:0), Math.max(0,Math.cos(p.phase))*.8*(walking?1:0)];
   let ax=[-s*.5, s*.5], az=[-.1,.1], ex=[-.18,-.18];
   if (!walking){
     if (p.pose==='wave'){ az[1] = 2.5; ax[1] = 0; ex[1] = -.4 + Math.sin(t*9)*.4; }
     if (p.pose==='point'){ ax[1] = -1.35; ex[1] = -.1; }
-    if (p.pose==='shy'){ ax=[-.55,-.55]; ex=[-2.2,-2.2]; az=[.12,-.12]; headX=.08; }
-    if (p.pose==='kneel'){ hipY=.56; lt=[0,-1.57]; lk=[1.57,1.57]; ax=[-.3,-1.15]; ex=[-.3,-.45]; headX=-.22; }
     if (p.pose==='hug'){ ax=[-1.45,-1.45]; ex=[-.5,-.5]; az=[.25,-.25]; headZ=.2; }
+    if (p.pose==='offer'){ ax[1] = -1.05; ex[1] = -.5; headX = .08; }
+    if (p.pose==='receive'){ ax[0] = -1.05; ex[0] = -.5; headX = .04; }
+    if (p.pose==='hold'){ ax[0] = -.3; ex[0] = -1.45; az[0] = -.22; headX = .12; }
+    if (p.pose==='kissHim'){ ax=[-.72,-.72]; ex=[-.8,-.8]; az=[.14,-.14]; headX=.2; headZ=-.12; lean=.04; drop=-.012; hipY=.945; lt=[-.27,-.27]; lk=[.54,.54]; }
+    if (p.pose==='kissHer'){ ax=[-.15,-1.25]; ex=[-1.5,-1]; az=[-.42,-.16]; headX=-.27; headZ=.16; lean=.04; hipY=1.022; }
   }
   L.forEach((l,i) => { set(l.thigh, lt[i]); set(l.knee, lk[i]); });
   A.forEach((a,i) => { set(a.sh, ax[i], az[i]); set(a.el, ex[i]); });
   set(p.head, headX, headZ);
+  p.head.position.z += (lean - p.head.position.z)*k; p.head.position.y += (.93 + drop - p.head.position.y)*k;
   p.hips.position.y += (hipY - p.hips.position.y)*k;
-  const f = p.face.userData, tex = (t + p.phase*.1) % 4 < .13 || p.pose === 'hug' ? f.shut : f.open;
+  const f = p.face.userData, tex = (t + p.phase*.1) % 4 < .13 || p.pose === 'hug' || p.pose.startsWith('kiss') ? f.shut : f.open;
   if (f.skin.map !== tex){ f.skin.map = f.skin.emissiveMap = tex; }
 }
 
@@ -1247,17 +1267,22 @@ const her = person(CONFIG.her, true), you = person(CONFIG.you, false);
 her.root.position.set(.55,0,18); her.root.rotation.y = 0;
 you.root.position.set(-.55,0,18); you.root.rotation.y = 0;
 
-/* ring or rose in his hand */
-const gift = new THREE.Group(); gift.visible = false; you.arms[1].el.add(gift); gift.position.set(0,-.36,.04);
-if (CONFIG.proposal){
-  mesh(box(.14,.07,.12), std('#a11f43'), 0,0,0, gift);
-  mesh(new THREE.TorusGeometry(.04,.011,10,24), brass, 0,0,.08, gift);
-  mesh(new THREE.OctahedronGeometry(.028), std('#fff',{emissive:'#bcd8ff'}), 0,0,.125, gift);
-  glow('#cfe6ff', .35, 0,0,.13, .9, gift);
-} else {
-  mesh(cyl(.012,.012,.34), std('#3d7a48'), 0,0,.14, gift).rotation.x = Math.PI/2;
-  mesh(ball(.07), std('#d81f4f',{emissive:'#4a0614'}), 0,0,.33, gift);
-  glow('#ff6f91', .5, 0,0,.33, .7, gift);
+/* the rose: in his hand first, then in hers */
+const gift = new THREE.Group(); gift.visible = false; gift.position.set(0,-.34,.02);
+function handRose(person, i){ const arm = person.arms[i]; arm.el.add(gift); gift.userData.arm = arm; }
+handRose(you, 1);
+{
+  const leaf = std('#3d7a48'), petal = std('#d81f4f', { emissive:'#5a0718', side:THREE.DoubleSide });
+  mesh(cyl(.01,.01,.36,8), leaf, 0,0,.08, gift).rotation.x = Math.PI/2;
+  [[.032,.07,.5],[-.032,.14,-.5]].forEach(([x,z,a]) => { const l = mesh(ball(.035,10,8), leaf, x,0,z, gift); l.scale.set(1,.22,.55); l.rotation.y = a; });
+  const bloom = new THREE.Group(); bloom.position.z = .29; bloom.rotation.x = Math.PI/2; gift.add(bloom);
+  mesh(ball(.035,12,10), petal, 0,0,0, bloom);
+  for (let r=0;r<3;r++) for (let k=0;k<5;k++){
+    const a = k/5*Math.PI*2 + r*.6;
+    const m = mesh(new THREE.SphereGeometry(.052+r*.018,12,8,0,Math.PI*2,0,Math.PI/2.3), petal, Math.cos(a)*.016*r, -.01*r, Math.sin(a)*.016*r, bloom);
+    m.rotation.set(Math.PI + Math.sin(a)*(.5+r*.22), 0, -Math.cos(a)*(.5+r*.22));
+  }
+  glow('#ff6f91', .42, 0,0,.3, .55, gift);
 }
 
 /* speech bubbles */
@@ -1266,7 +1291,7 @@ function tag(p, name){
   el.innerHTML = `<div class="say hidden"></div><div class="nm">${esc(name)}</div>`; $('#tags').append(el);
   return { p, el, say: el.firstChild, until:0 };
 }
-const tags = [tag(you, CONFIG.yourName), tag(her, CONFIG.herName)];
+const tags = [tag(you, CONFIG.hisTag), tag(her, CONFIG.herTag)];
 let now = 0;
 function say(who, text, secs=4){ const t = tags[who==='you'?0:1]; t.say.textContent = text; t.say.classList.remove('hidden'); t.until = now + secs; }
 const v = new THREE.Vector3();
@@ -1274,7 +1299,8 @@ function placeTags(){
   let taken = null;
   for (const t of tags){
     v.copy(t.p.root.position); v.y = (t.p.hips.position.y + 1.38) * t.p.root.scale.y; const d = v.distanceTo(camera.position); v.project(camera);
-    const vis = started && v.z < 1 && d < 22; t.el.classList.toggle('hidden', !vis);
+    const vis = started && v.z < 1 && d < 22 && finale !== 'kiss' && finale !== 'party';     // no labels over the kiss
+    t.el.classList.toggle('hidden', !vis);
     if (now > t.until) t.say.classList.add('hidden');
     if (vis){ const x = clamp((v.x+1)/2*innerWidth, t.el.offsetWidth/2+6, innerWidth - t.el.offsetWidth/2-6);
       const y = Math.max((1-v.y)/2*innerHeight - t.el.offsetHeight, 58);
@@ -1328,7 +1354,7 @@ function route(qx, qz){
 
 function walkTo(points, face=null){ greetUntil = 0; walkIn = false; path = points.map(([x,z]) => ({x,z})); faceAfter = face; atStop = -1; stuckFor = 0; her.pose = 'idle'; $('#closer').classList.add('hidden'); }
 let jumping = false;
-function nextTarget(){                       // where "Next" leads; stops.length = the question
+function nextTarget(){                       // where "Next" leads; stops.length = the last room
   const here = stageHere(), per = CONFIG.memoriesPerStage || Infinity;
   const mine = stops.map((s,i) => i).filter(i => stops[i].stage === here), k = mine.indexOf(stopIdx);
   if (k < 0) return mine.length ? mine[0] : stops.length;
@@ -1456,9 +1482,10 @@ function updateCamera(dt){
   let keepInside = false;
   if (!started){ pos.set(0, 3.4, camera.aspect < 1 ? 51 : 48); look.set(0, 4.8, 5); }
   else if (now < greetUntil){ const d = camera.aspect < 1 ? 4.6 : 3.3; pos.set(h.x-.55, 2.05, h.z+d); look.set(h.x-.55, 1.6, h.z); }
-  else if (finale === 'ask' || finale === 'party'){
-    const far = camera.aspect < 1 ? 9.5 : 7;
-    const near = finale==='party' && camera.aspect >= 1; pos.set(FX + (finale==='party' ? Math.sin(now*.18)*2.6 : 0), near?2.5:2.9, screenZ + 3.4 + (near?5.4:far)); look.set(FX, near?2:2.3, screenZ+3);
+  else if (finale === 'flower' || finale === 'kiss' || finale === 'party'){
+    const wide = camera.aspect >= 1, d = finale === 'flower' ? (wide ? 3.7 : 4.6) : (wide ? 3.1 : 3.9);
+    const sway = finale === 'party' ? Math.sin(now*.22)*.75 : 0;
+    pos.set(FX + sway, 1.85, screenZ + 4 + d); look.set(FX, 1.4, screenZ + 4);
   } else {
     keepInside = true;
     const free = performance.now() - dragging > 2500, s = atStop >= 0 ? stops[atStop] : null;
@@ -1523,16 +1550,16 @@ const closeAll = () => document.querySelectorAll('.modal').forEach(m => m.classL
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.classList.contains('x')) closeAll(); }));
 function openStop(i){ if (stops[i].look) showExtra(stops[i].look); }
 function showExtra(p){ $('#look img').src = p.url; $('#look img').alt = p.caption; $('#look figcaption').textContent = p.caption; open$('#look'); }
-$('#letterPaper').textContent = `${CONFIG.letter}\n\nYours, ${CONFIG.yourName}`;
+$('#letterPaper').textContent = `${CONFIG.letter}\n\nYours, always`;
 $('#closer').onclick = () => atStop >= 0 && openStop(atStop);
-function toTheQuestion(){
+function toTheEnd(){
   walkTo(route(FX, screenZ+9.5).concat([[FX, screenZ+6.5]]), Math.PI);
 }
 $('#next').onclick = () => {
   if (jumping) return;
-  if (finale === 'party') return walkAgain();
+  if (finale === 'party') return $('#hud').classList.contains('hidden') ? 0 : walkAgain();   // don't cut the kiss short
   const i = nextTarget();
-  if (i >= stops.length) toTheQuestion(); else goTo(i);
+  if (i >= stops.length) toTheEnd(); else goTo(i);
 };
 $('#prev').onclick = () => goTo(Math.max(0, stopIdx-1));
 $('#skip').onclick = () => {
@@ -1548,71 +1575,62 @@ let asked = false, timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 function updateFinale(dt){
   if (finale === 'idle' && !asked && started && segs[herSeg()].kind === 'final' && her.root.position.z < screenZ + 8.6){
-    finale = 'walk'; asked = true; path = [{x:FX+.75, z:screenZ+4}]; faceAfter = null; atStop = -1;
+    finale = 'walk'; asked = true; path = [{x:FX-.58, z:screenZ+4}]; faceAfter = null; atStop = -1; her.pose = you.pose = 'idle';
     $('#hud').classList.add('hidden'); $('#closer').classList.add('hidden'); $('#skip').classList.add('hidden');
   }
   if (finale === 'walk'){
-    const a = moveToward(you, FX-.75, screenZ+4, 4, dt);
-    if (a && !path.length){
-      finale = 'kneeling'; her.speed = 0; you.pose = 'kneel'; gift.visible = true;
-      say('you', 'i have been wanting to ask you something…', 3.5);
-      later(() => { finale = 'ask'; her.pose = 'shy'; setScreen(QUESTION, '', '♥'); later(() => open$q(), 2600); say('you', CONFIG.proposal ? 'please say yes' : 'please say yes?', 30); }, 3000);
+    const there = moveToward(you, FX+.58, screenZ+4, 4, dt);
+    if (there && !path.length){
+      finale = 'flower'; her.speed = you.speed = 0;
+      later(() => { you.pose = 'offer'; gift.visible = true; say('you', 'this is for you', 2.8); setScreen('', '', '♥'); }, 500);
+      later(() => her.pose = 'receive', 2200);
+      later(() => { handRose(her, 0); her.pose = 'hold'; you.pose = 'idle'; say('her', 'for me? i love it', 2.4); chime([659,784,988]); }, 3400);
+      later(() => finale = 'kiss', 6000);
+      later(theKiss, 7300);
     }
   }
-  if (finale === 'walk' || finale === 'kneeling' || finale === 'ask' || finale === 'party'){
-    const hug = finale === 'party' && you.pose !== 'kneel';
-    if (!path.length){ turn(her.root, hug || finale!=='walk' ? -Math.PI/2 : Math.PI, dt, 6); if (you.speed === 0 || finale!=='walk') turn(you.root, Math.PI/2, dt, 6); }
+  if (finale === 'kiss' || finale === 'party'){          // one step closer
+    const k = Math.min(1, dt*2.4);
+    her.root.position.x += (FX-.19 - her.root.position.x)*k; you.root.position.x += (FX+.19 - you.root.position.x)*k;
+    her.pose = 'kissHer'; you.pose = 'kissHim';
   }
+  if (finale !== 'idle' && !path.length){ turn(her.root, Math.PI/2, dt, 6); if (finale !== 'walk' || you.speed === 0) turn(you.root, -Math.PI/2, dt, 6); }
 }
-const open$q = () => { if (finale === 'ask'){ $('#ask').classList.remove('hidden'); $('#yes').focus(); } };
 
 function setScreen(a, b, icon){
-  const t = textPlane([{text:icon, size:.7, y:.24, color:'#e4587f'},{text:a, size:.62, y:.56, color:'#3b1f35'},{text:b, size:.36, y:.79, color:'#9b3f62', font:'Caveat, cursive'}], 8.2, 4.2, {bg:'#fff3ee', px:140});
+  const t = textPlane([{text:icon, size:.7, y:.24, color:'#e4587f'},{text:a, size:.62, y:.56, color:'#3b1f35'},{text:b, size:.4, y:.8, color:'#9b3f62', font:'Caveat, cursive'}], 8.2, 4.2, {bg:'#fff3ee', px:140});
   screen.material.map.dispose(); screen.material.map = t.material.map; screen.material.needsUpdate = true;
 }
 
-const TEASE = ["hmm, i think you missed. the other button.","i made you a whole museum","even the bunny is begging","okay now you're doing it on purpose","the No button is getting scared","there is only one right answer"];
-let noCount = 0;
-$('#q').textContent = QUESTION;
-function teaseNo(){
-  noCount++;
-  $('#tease').textContent = TEASE[Math.min(noCount-1, TEASE.length-1)];
-  const y = $('#yes'), n = $('#no');
-  y.style.fontSize = Math.min(20 + noCount*11, 74)+'px'; y.style.padding = `${14+noCount*5}px ${38+noCount*14}px`;
-  n.style.transform = `scale(${Math.max(.45, 1-noCount*.11)}) translate(${rnd(-40,40)}px,${rnd(-8,22)}px)`;
-  if (noCount >= TEASE.length){ n.textContent = 'fine, yes'; n.onclick = sayYes; }
-}
-$('#no').onclick = teaseNo;
-$('#yes').onclick = () => sayYes();
-
-let hearts = [], rockets = [], party = false;
-function sayYes(){
-  $('#ask').classList.add('hidden'); finale = 'party'; party = true;
-  setScreen('forever starts now', `${CONFIG.yourName} + ${CONFIG.herName}, ${new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})}`, '♥');
-  say('you', 'she said yes!!', 4); say('her', 'yes yes yes', 4);
+let hearts = [], kisses = [], rockets = [], party = false, heartAt = 0;
+const heartGeo = new THREE.ShapeGeometry(heartShape(.11));
+const heartMats = ['#ff5c85','#ff9fba','#ffd36e','#fff3ee'].map(c => basic({color:c, side:THREE.DoubleSide}));
+function theKiss(){
+  finale = 'party'; party = true;
+  tags.forEach(t => t.until = 0);
+  setScreen(CONFIG.finalTitle, CONFIG.finalLine, '♥');
   chime([523,659,784,1047,1319]);
-  const geo = new THREE.ShapeGeometry(heartShape(.11));
-  const cols = ['#ff5c85','#ff9fba','#ffd36e','#fff3ee'].map(c => basic({color:c, side:THREE.DoubleSide}));
-  for (let i=0;i<(small?140:260);i++){ const m = mesh(geo, cols[i%4], FX+rnd(-6,6), rnd(2,11), screenZ+rnd(1,10)); m.scale.setScalar(rnd(.5,1.4)); hearts.push({m, v:rnd(.5,1.4), r:rnd(-3,3), a:rnd(0,9)}); }
-  later(() => { you.pose = 'idle'; her.pose = 'idle'; }, 2600);
-  later(() => { if (finale!=='party') return; gift.visible = false; her.root.position.set(FX+.24,0,screenZ+4); you.root.position.set(FX-.24,0,screenZ+4); her.pose = you.pose = 'hug'; say('you','i love you',6); }, 3600);
-  later(() => { $('#hud').classList.remove('hidden'); $('#next').textContent = 'Walk it again'; $('#hint').classList.add('hidden'); }, 7000);
+  for (let i=0;i<(small?90:160);i++){
+    const near = i%9 === 0;                                  // the middle stays clear, so the kiss and the words show
+    const x = FX + (i%2 ? 1 : -1)*(near ? rnd(1.7,3.4) : rnd(2,6)), z = screenZ + (near ? rnd(4,5) : rnd(.6,3));
+    const m = mesh(heartGeo, heartMats[i%4], x, rnd(2,11), z); m.scale.setScalar(rnd(.5,1.3)); hearts.push({m, v:rnd(.4,1.1), r:rnd(-3,3), a:rnd(0,9)});
+  }
+  later(() => { $('#hud').classList.remove('hidden'); $('#prev').classList.add('hidden'); $('#next').textContent = 'Walk it again'; $('#hint').classList.add('hidden'); }, 8000);
 }
 function walkAgain(){
   timers.forEach(clearTimeout); timers = [];
-  hearts.forEach(h => scene.remove(h.m)); hearts = []; party = false; asked = false;
-  finale = 'idle'; gift.visible = false; stopIdx = -1; noCount = 0;
-  setScreen('One last exhibit', 'come closer', '♥');
-  $('#tease').textContent = ''; const y = $('#yes'), n = $('#no'); y.style.cssText = n.style.cssText = ''; n.textContent = 'No'; n.onclick = teaseNo;
+  hearts.concat(kisses).forEach(h => scene.remove(h.m)); hearts = []; kisses = []; party = false; asked = false;
+  finale = 'idle'; gift.visible = false; handRose(you, 1); stopIdx = -1;
+  setScreen('One last exhibit', 'come closer', '♥'); $('#prev').classList.remove('hidden');
   jump(0);
 }
 
 function firework(){
   const n = 90, p = new Float32Array(n*3), vel = [];
-  const c = new THREE.Vector3(FX+rnd(-7,7), rnd(11,17), screenZ + rnd(-4,8));
-  for (let i=0;i<n;i++){ p.set([c.x,c.y,c.z], i*3); vel.push(new THREE.Vector3().randomDirection().multiplyScalar(rnd(2,4.5))); }
+  const c = new THREE.Vector3(FX + (Math.random()<.5 ? -1 : 1)*rnd(3.5,6.5), rnd(4,7.5), screenZ + rnd(.6,2));
+  for (let i=0;i<n;i++){ p.set([c.x,c.y,c.z], i*3); vel.push(new THREE.Vector3().randomDirection().multiplyScalar(rnd(1,2.2))); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p,3));
-  const o = new THREE.Points(g, new THREE.PointsMaterial({ map:glowTex, size:.45, color:['#ff6f91','#ffd36e','#8fd3ff','#d5a6ff'][Math.random()*4|0], transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ map:glowTex, size:.2, color:['#ff6f91','#ffd36e','#8fd3ff','#d5a6ff'][Math.random()*4|0], transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
   o.frustumCulled = false; scene.add(o); rockets.push({o, vel, age:0});
 }
 
@@ -1674,6 +1692,11 @@ function frame(ts){
   shimmer.forEach((o,i) => o.material.opacity = .7 + Math.sin(now*2.3 + i*1.7)*.3);
   for (const h of hearts){ h.m.position.y -= h.v*dt; h.m.position.x += Math.sin(now*2+h.a)*dt*.5; h.m.rotation.y += h.r*dt; if (h.m.position.y < .05) h.m.position.y = rnd(7,10); }
   if (party && !reduce && now > fwAt){ fwAt = now + rnd(.4,1.1); firework(); }
+  if (party && now > heartAt){ heartAt = now + .8;            // little hearts rising from the kiss
+    const m = mesh(heartGeo, heartMats[Math.random()*2|0], FX+rnd(-.12,.12), 2.3, screenZ+4+rnd(-.15,.15)); kisses.push({m, age:0, a:rnd(0,9)}); }
+  kisses = kisses.filter(h => { h.age += dt; h.m.position.y += dt*.32; h.m.position.x += Math.sin(now*3+h.a)*dt*.12;
+    h.m.scale.setScalar(.45*Math.min(1, h.age*3)*clamp(3 - h.age, 0, 1)); if (h.age < 3) return true; scene.remove(h.m); return false; });
+  if (gift.visible){ const a = gift.userData.arm; gift.rotation.x = -Math.PI/2 + .14 - a.sh.rotation.x - a.el.rotation.x; }     // the rose stays upright
   rockets = rockets.filter(r => { r.age += dt; const a = r.o.geometry.attributes.position;
     r.vel.forEach((v,i) => { v.y -= 1.5*dt; a.setXYZ(i, a.getX(i)+v.x*dt, a.getY(i)+v.y*dt, a.getZ(i)+v.z*dt); }); a.needsUpdate = true;
     r.o.material.opacity = Math.max(0, 1 - r.age/2.2); if (r.age < 2.2) return true; scene.remove(r.o); r.o.geometry.dispose(); r.o.material.dispose(); return false; });
@@ -1702,7 +1725,7 @@ $('#enter').onclick = () => {
   $('#hud').classList.remove('hidden'); $('#sound').classList.remove('hidden');
   camYaw = 0; relabel();
   greetUntil = now + 5.5; walkIn = true;
-  setTimeout(() => { you.pose = 'wave'; say('you', `hi ${CONFIG.herName === 'My love' ? 'baby' : CONFIG.herName}, i made this for you`, 5); }, 900);
+  setTimeout(() => { you.pose = 'wave'; say('you', 'hi baby, i made this for you', 5); }, 900);
   setTimeout(() => $('#hint').style.opacity = 0, 16000);
 };
 window.__museum = { her, you, stageHere, get stopIdx(){ return stopIdx; }, get atStop(){ return atStop; }, goTo, camera, get greet(){ return greetUntil - now; }, stops, segs, get state(){ return finale; }, get screenZ(){ return screenZ; }, get path(){ return path; } };
