@@ -111,32 +111,44 @@ Merry Christmas.`,
 
   // The names of the six parts of the visit, and how many pictures hang in each of the five rooms
   chapters: ["Sunny days in Paris","A day at the Louvre","Mirror, mirror","Under painted skies","Still my favourite","La salle d'amour"],
-  perRoom: [2,2,2,2,2],
+  perRoom: [4,3,4,4,4],
 
-  // Your pictures, one of each scene, in the order she sees them: a number, then the name it had on your phone.
-  // Either name works, in any folder of your repository. The other frames hold famous works.
+  // Every picture of yours, once each, in the order she sees them: a number, then the name it had on your phone.
+  // Either name works, in any folder of your repository. Anything else you upload is added too.
   pictures: [
+    // Sunny days in Paris
     [1,  "WhatsApp Image 2026-12-25 at 17.54.40"],
+    [2,  "WhatsApp Image 2026-12-25 at 17.54.41 (1)"],
     [3,  "WhatsApp Image 2026-12-25 at 17.54.41"],
     [4,  "WhatsApp Image 2026-12-14 at 21.36.03"],
-    [6,  "WhatsApp Image 2026-12-14 at 21.30.18"],
+    // A day at the Louvre
+    [5,  "WhatsApp Image 2026-12-14 at 21.36.04"],
     [7,  "WhatsApp Image 2026-12-14 at 21.30.17"],
-    [11, "WhatsApp Image 2026-12-14 at 21.32.12"],
-    [19, "WhatsApp Image 2026-12-25 at 17.50.40 (1)"],
-    [20, "WhatsApp Image 2026-12-14 at 21.32.41"],
     [9,  "WhatsApp Image 2026-12-14 at 21.30.08 (1)", "WhatsApp Image 2026-12-14 at 21.30.08"],
+    // Mirror, mirror
+    [10, "WhatsApp Image 2026-12-14 at 21.32.12 (1)"],
+    [11, "WhatsApp Image 2026-12-14 at 21.32.12"],
+    [12, "WhatsApp Image 2026-12-14 at 21.32.13"],
+    [13, "WhatsApp Image 2026-12-25 at 17.50.40 (2)"],
+    // Under painted skies
+    [15, "WhatsApp Image 2026-12-14 at 21.32.10 (1)"],
+    [17, "WhatsApp Image 2026-12-14 at 21.32.10"],
+    [19, "WhatsApp Image 2026-12-25 at 17.50.40 (1)", "WhatsApp Image 2026-12-14 at 21.32.11"],
+    [20, "WhatsApp Image 2026-12-14 at 21.32.41"],
+    // Still my favourite
+    [8,  "WhatsApp Image 2026-12-25 at 17.50.40 (4)"],
+    [14, "WhatsApp Image 2026-12-25 at 17.50.40 (3)", "WhatsApp Image 2026-12-14 at 21.32.19"],
+    [16, "WhatsApp Image 2026-12-25 at 17.50.40"],
     [21, "WhatsApp Image 2026-12-14 at 21.36.09"],
+    // across from the Mona Lisa
+    [6,  "WhatsApp Image 2026-12-14 at 21.30.18"],
   ],
-  // Other shots of the same scenes. They stay off the walls.
-  leftOut: ["2026-12-14 at 21.30.08", "2026-12-14 at 21.32.10 (1)", "2026-12-14 at 21.32.11", "2026-12-14 at 21.32.11 (1)",
-    "2026-12-14 at 21.32.12 (1)", "2026-12-14 at 21.32.13", "2026-12-14 at 21.32.19", "2026-12-14 at 21.36.04",
-    "2026-12-25 at 17.50.40", "2026-12-25 at 17.50.40 (2)", "2026-12-25 at 17.50.40 (3)", "2026-12-25 at 17.50.40 (4)",
-    "2026-12-25 at 17.54.41 (1)"].map(n => `WhatsApp Image ${n}`),
-  // The portrait across from the Mona Lisa: portrait.jpg, or else her, cut out of this picture.
-  portraitFrom: "WhatsApp Image 2026-12-14 at 21.32.10",
-  portraitCrop: [.069, .4512, .8008, .5488],           // left, top, width, height
-  // The last exhibit, on the end wall: a picture with one of these names, or else the one the museum does not recognise.
-  last: ["last", "IMG_0042"],
+  acrossMona: 6,                  // the number of the picture that hangs facing the Mona Lisa
+  // The same kiss as picture 19 with a finger over the corner, so it stays off the walls.
+  leftOut: ["WhatsApp Image 2026-12-14 at 21.32.11 (1)"],
+  // The picture you kiss in front of: a file in your repository called IMG_0042 or last (.jpg or .jpeg).
+  // Under any other name it is still recognised, by what it looks like.
+  kissLook: "bVZEXVRIVlFFYlxRXlhNTkg+XFNHblQ9a1VDcWxha2dcmpKFnZiMZmNZcnBmgmtXfmhUfHZshHpruZ6Hwbise3duhoN8not2g2xWfnlwYllPi3hpmo1/k31rfnpyf25bcFxNbWdfGxAOXlRHj3lmknVheHFnYlA9noFmOC8nDAYESkE3XE9CVUk+VEtBrJBziXdnhHZpEAsJVk1EjH5wgnVneWtdeGZWm4Rwc15MOCshg3FgkYBujHxpgnJifWtZ",
 
   // For each picture: what the brass plate says, and what you say in front of it
   captions: {
@@ -278,7 +290,7 @@ function placeholder(i){
 
 async function loadPicture(f, i, as){          // "as" is the name its caption is filed under
   const img = await loadImg(enc(f)); if (!img) return null;
-  const k = Math.min(1, (small ? 1024 : 2048) / Math.max(img.naturalWidth, img.naturalHeight));
+  const k = Math.min(1, (small ? 1024 : 1600) / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement('canvas');
   c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -286,18 +298,13 @@ async function loadPicture(f, i, as){          // "as" is the name its caption i
   return { canvas:c, url:enc(f), caption:captionFor(name, i), say:CONFIG.captions[name]?.[1] };
 }
 
-let portrait = null, lastPic = null;
+let lastPic = null;
 const fileName = f => decodeURIComponent(f.split('/').pop());
-// "sea.jpg", "sea (1).jpg" and "sea copy.jpeg" all have the same name
-const sameName = f => fileName(f).toLowerCase().replace(/\.[^.]+$/,'').replace(/(\s*\(\d+\)|[ _-]+copy)+$/,'').trim();
-function oneOfEachName(files){
-  const keep = new Map();
-  for (const f of files){ const had = keep.get(sameName(f)); if (!had || fileName(f).length < fileName(had).length) keep.set(sameName(f), f); }
-  return files.filter(f => keep.get(sameName(f)) === f);
-}
 function fingerprint(c){                        // a tiny copy, to spot the same picture saved twice
-  const t = document.createElement('canvas'); t.width = t.height = 16;
-  const g = t.getContext('2d'); g.drawImage(c, 0, 0, 16, 16); return g.getImageData(0, 0, 16, 16).data;
+  let t = c;
+  do { const u = document.createElement('canvas'); u.width = Math.max(16, t.width >> 1); u.height = Math.max(16, t.height >> 1);
+    u.getContext('2d').drawImage(t, 0, 0, u.width, u.height); t = u; } while (t.width > 16 || t.height > 16);
+  return t.getContext('2d').getImageData(0, 0, 16, 16).data;
 }
 const alike = (a,b) => a.reduce((sum,v,i) => sum + Math.abs(v-b[i]), 0) / a.length < 3;
 // how two file names are compared: capitals, spaces, dashes and the ending don't matter
@@ -314,50 +321,50 @@ async function findPictures(){
   };
   const mine = [];
   for (const [n, ...names] of CONFIG.pictures){ const f = await find([String(n), ...names]); if (f) mine.push({ f, as:`${n}.jpg` }); }
-  for (let n = 22; n <= 80; n++){ const f = await find([String(n)]); if (!f) break; mine.push({ f }); }     // ones you add later
 
-  const special = f => /^(music|favicon|icon|portrait|last\.)/i.test(fileName(f));
-  if (!mine.length){                                           // none of those names: show whatever is there
-    const all = listed.length ? listed : await byNumber();
-    all.filter(f => !special(f)).sort((a,b) => fileName(a).localeCompare(fileName(b), undefined, {numeric:true}))
-       .forEach(f => mine.push({ f }));
+  // and whatever else you have uploaded: nothing gets left behind
+  const known = new Set([...CONFIG.pictures.flatMap(([n, ...names]) => [String(n), ...names]), '18', ...CONFIG.leftOut].map(keyOf));
+  const special = f => /^(music|favicon|icon|portrait|last\.|img[ _-]?0042)/i.test(fileName(f));
+  let others = listed.length ? listed : mine.length ? [] : await byNumber();
+  if (!listed.length && mine.length)                          // no list to read: look for 22.jpg, 23.jpg and so on
+    for (let n = 22; n <= 80; n++){ const f = await find([String(n)]); if (!f) break; others.push(f); }
+  others.filter(f => !known.has(keyOf(f)) && !special(f)).sort((a,b) => fileName(a).localeCompare(fileName(b), undefined, {numeric:true}))
+        .forEach(f => mine.push({ f }));
+
+  // the picture behind the kiss, by its name
+  let kiss = listed.find(f => /^(img ?0042|last)\b/.test(keyOf(f))) || null;
+  if (!kiss && !listed.length)
+    for (const name of ['IMG_0042', 'IMG_0042_jpeg', 'last']) for (const dir of ['', 'photos/']) for (const ext of ['jpeg','jpg','JPG','JPEG','png'])
+      if (!kiss && await loadImg(enc(`${dir}${name}.${ext}`))) kiss = `${dir}${name}.${ext}`;
+  return { mine, kiss };
+}
+
+function looksLikeKiss(c){
+  const d = fingerprint(c), want = atob(CONFIG.kissLook); let off = 0;
+  for (let y=0;y<8;y++) for (let x=0;x<8;x++) for (let k=0;k<3;k++){
+    const at = (dx,dy) => d[((y*2+dy)*16 + x*2+dx)*4 + k];
+    off += Math.abs((at(0,0) + at(1,0) + at(0,1) + at(1,1))/4 - want.charCodeAt((y*8+x)*3 + k));
   }
-  let portraitFile = await find(['portrait']), crop = null;
-  if (!portraitFile){ portraitFile = await find([CONFIG.portraitFrom]); crop = CONFIG.portraitCrop; }
-  let lastFile = await find(CONFIG.last);
-  if (!lastFile){
-    const known = new Set([...CONFIG.pictures.flatMap(p => p.slice(1)), ...CONFIG.leftOut, CONFIG.portraitFrom].map(keyOf));
-    const strange = listed.filter(f => !known.has(keyOf(f)) && !/^\d+( \(\d+\))?$/.test(keyOf(f)) && !special(f));
-    if (strange.length === 1 && mine.some(m => m.as)) lastFile = strange[0];
-  }
-  return { mine, portraitFile, crop, lastFile };
+  return off/192 < 12;
 }
 
 async function getPhotos(progress){
-  const { mine, portraitFile, crop, lastFile } = await findPictures();
-  const wanted = oneOfEachName(mine.map(m => m.f));
-  const files = mine.filter(m => wanted.includes(m.f) && m.f !== lastFile);
+  const { mine: files, kiss } = await findPictures();
   const out = [], seen = []; let done = 0;
-  if (lastFile){ lastPic = await loadPicture(lastFile, 0); if (lastPic){ lastPic.caption = 'One last exhibit: my favourite visitor'; seen.push(fingerprint(lastPic.canvas)); } }
+  lastPic = kiss ? await loadPicture(kiss, 0) : null;
+  if (!lastPic) for (const { f, as } of files){                // under another name: find it by sight
+    if (as) continue;
+    const pic = await loadPicture(f, 0);
+    if (pic && looksLikeKiss(pic.canvas)){ lastPic = pic; break; }
+  }
+  if (lastPic){ lastPic.caption = 'One last exhibit: my favourite visitor'; seen.push(fingerprint(lastPic.canvas)); }
   for (const { f, as } of files){          // one at a time, so phones do not run out of memory
     const pic = await loadPicture(f, out.length, as);
     progress(++done / files.length);
     if (!pic) continue;
     const print = fingerprint(pic.canvas);
-    if (seen.some(x => alike(x, print))) continue;
-    seen.push(print); out.push(pic);
-  }
-  if (out.length && portraitFile){
-    portrait = await loadPicture(portraitFile, 0);
-    if (portrait){
-      portrait.caption = 'portrait of you';
-      if (crop){                                               // just her, out of the picture
-        const src = portrait.canvas, [x,y,w,h] = crop, c = document.createElement('canvas');
-        c.width = Math.round(src.width*w); c.height = Math.round(src.height*h);
-        c.getContext('2d').drawImage(src, src.width*x, src.height*y, c.width, c.height, 0, 0, c.width, c.height);
-        portrait.canvas = c; portrait.url = c.toDataURL('image/jpeg', .92);
-      }
-    }
+    if (seen.some(x => alike(x, print))) continue;           // the same picture under another name
+    seen.push(print); pic.id = as; out.push(pic);
   }
   if (!out.length) for (let i = 0; i < 9; i++){ const c = placeholder(i); out.push({canvas:c, url:c.toDataURL(), caption:PLAQUES[i%8], fake:true}); progress((i+1)/9); }
   return out;
@@ -505,6 +512,7 @@ const WALL = [
   ["The Fighting Temeraire","Turner",1.34], ["The Umbrellas","Renoir",.64,"The Umbrellas (Renoir)"], ["The Hay Wain","Constable",1.42],
   ["Dance in the Country","Renoir",.5], ["The Hunters in the Snow","Bruegel",1.38], ["The Blue Boy","Gainsborough",.69],
   ["The Tower of Babel","Bruegel",1.36,"The Tower of Babel (Bruegel)"],
+  ["Napoleon Crossing the Alps","David",.83], ["A Bar at the Folies-Berg\u00e8re","Manet",1.36],
 ].map(([t,by,a,page]) => ({ t, by, a, wiki:[page || t] }));
 const SCULPT = {
   venus:{ t:"Venus de Milo", by:"Greece, around 100 BC", line:"she lost her arms. I'd never let go of you with mine" },
@@ -1012,11 +1020,11 @@ function courtyard(start, end){
     for (const z of [12,44]){ mesh(cyl(.07,.1,3.2), std('#1c1a22'), s*8,1.6,z); mesh(ball(.24), cached('lamp', () => basic({color:'#ffe6b0'})), s*8,3.35,z); glow('#ffc877', 2.4, s*8,3.35,z, .6); } });
 }
 
-function finalRoom(prevWall){
+function finalRoom(prevWall, beside){
   arch(0, prevWall, LAST_WALL, STAGES[5]);
   sideWalls(FL, LAST_WALL); floorAndRoof(FL); floorSpace(segs.at(-1), FL, 1.6);
   mesh(wallShape(false), wallMat(LAST_WALL), 0,0,-FL);
-  // the Mona Lisa behind her glass, and across from her the only portrait that beats it
+  // the Mona Lisa behind her glass, and across from her the two who beat her
   const m = ART.mona; prepareArt(m);
   let i = stops.length;
   const a = hang(m.tex, m.a, -1, -5, 3.65, 2.4, 2.9, .4, (k => () => goTo(k, true))(i));
@@ -1025,45 +1033,40 @@ function finalRoom(prevWall){
   p1.position.set(0, a.h/2+.8, .14); a.g.add(p1);
   rope(-5, -(HW-1.3));
   addStop({ ...atWall(-1,-5), camH:3.8, kind:'art', look:m.look, line:m.line });
-  const p = portrait;
+  const p = beside;
   if (p){
     i = stops.length;
     const b = hang(picTexture(p), p.canvas.width/p.canvas.height, 1, -8.3, 3.7, 2.9, 2.9, .42, (k => () => goTo(k, true))(i));
     mesh(plane(b.w+3.4,b.h+4), washMat, 0,.4,-.04, b.g);
-    const p2 = textPlane([{text:'the most beautiful work in this museum', size:.13, y:.36},{text:'portrait of you', size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
+    const p2 = textPlane([{text:'the only ones who beat her', size:.13, y:.36},{text:p.caption, size:.16, y:.74, color:'#e0b468', font:'Caveat, cursive'}], 2.9,.6, {bg:'#1b0f16'});
     p2.position.set(0, b.h/2+.8, .14); b.g.add(p2);
     rope(-8.3, HW-1.3);
-    addStop({ ...atWall(1,-8.3), camH:3.8, kind:'photo', look:p, line:"and this one is priceless. it's you" });
+    addStop({ ...atWall(1,-8.3), camH:3.8, kind:'photo', look:p, line:p.say });
   }
   [-1,1].forEach(s => { column(s*(HW-.45), -1.6); column(s*(HW-.45), -13); if (CONFIG.christmas) tree(s*(HW-1.7), -FL+2); });
   lastWall();
 }
 
-// The end wall: the last exhibit, with the words beside it (above it on a phone held upright)
+// The end wall: the big picture you kiss in front of, and the words above it
 function lastWall(){
-  const end = new THREE.Group(); end.position.set(0,0,-FL+.12); end.userData.keep = true; cur.add(end);
-  const words = new THREE.Group(); words.position.y = 4.2; end.add(words);
+  const end = new THREE.Group(); end.position.set(0,0,-FL+.12); cur.add(end);
   const toEnd = () => walkTo(route(FX, screenZ+6.5), Math.PI), seg = segs.length-1;
-  const w = lastPic ? 4 : 8.2, h = lastPic ? 2.6 : 4.2;
-  gildedFrame(words, w, h, lastPic ? .24 : .45);
-  screen = textPlane(screenLines(...endWords(), '\u2665'), w, h, {bg:'#fff3ee', px:lastPic ? 190 : 140});
+  const words = new THREE.Group(); words.position.y = 6.85; end.add(words);
+  gildedFrame(words, 4, 1.45, .18);
+  screen = textPlane(screenLines(...endWords(), '\u2665'), 4, 1.45, {bg:'#fff3ee', px:220});
   screen.position.z = .1; words.add(screen);
   screen.userData = { click: toEnd, seg }; clickables.push(screen);
   if (!lastPic) return;
-  const art = new THREE.Group(); end.add(art);
-  const a = lastPic.canvas.width/lastPic.canvas.height, ah = Math.min(3.7, 3.6/a), aw = ah*a;
-  gildedFrame(art, aw, ah, .3);
-  const pic = mesh(plane(aw,ah), basic({ map:picTexture(lastPic), toneMapped:false }), 0,0,.1, art);
+  const art = new THREE.Group(); art.position.y = 3.3; end.add(art);
+  const h = 4.6, w = h * lastPic.canvas.width / lastPic.canvas.height;
+  gildedFrame(art, w, h, .3);
+  const pic = mesh(plane(w,h), basic({ map:picTexture(lastPic), toneMapped:false }), 0,0,.1, art);
   pic.userData = { click: toEnd, after: () => showExtra(lastPic), seg }; clickables.push(pic);
-  const arrange = () => {
-    const tall = camera.aspect < 1, k = Math.min(1, camera.aspect/1.35);
-    art.position.set(tall ? 0 : -2.7*k, 3.8, 0); art.scale.setScalar(tall ? .82 : k);
-    words.position.set(tall ? 0 : 2.7*k, tall ? 6.6 : 3.8, 0); words.scale.setScalar(tall ? .68 : k);
-  };
-  arrange(); addEventListener('resize', arrange);
 }
-const endWords = () => ['One last exhibit', lastPic ? 'my favourite visitor' : 'come closer'];
-const screenLines = (a, b, icon) => [{text:icon, size:.6, y:.24, color:'#e4587f'},{text:a, size:.6, y:.56, color:'#3b1f35'},{text:b, size:.4, y:.8, color:'#9b3f62', font:'Caveat, cursive'}];
+const endWords = () => ['One last exhibit', 'my favourite visitor'];
+const screenLines = (a, b, icon) => a
+  ? [{text:a, size:.56, y:.37, color:'#3b1f35'},{text:b, size:.4, y:.75, color:'#9b3f62', font:'Caveat, cursive'}]
+  : [{text:icon, size:.9, y:.52, color:'#e4587f'}];
 
 /* merge everything that never moves, so even a phone can walk through comfortably */
 function bake(group){
@@ -1104,7 +1107,8 @@ function skyAndSnow(){
 }
 
 function build(){
-  const n = photos.length;
+  const beside = photos.find(p => p.id === `${CONFIG.acrossMona}.jpg`);      // this one waits by the Mona Lisa
+  const roomPics = photos.filter(p => p !== beside), n = roomPics.length;
   let counts = CONFIG.perRoom;
   if (!counts || counts.length !== 5 || counts.reduce((a,b) => a+b, 0) !== n)      // shared out evenly if the number changed
     counts = [0,1,2,3,4].map(r => Math.floor(n/5) + (r < n%5 ? 1 : 0));
@@ -1115,7 +1119,7 @@ function build(){
   doorway(s, 0, 5, 0, -1);
   let ox = 0, oz = 5, th = 0, shown = 0, prevWall = ROOMS[0].wall;
   ROOMS.forEach((room, r) => {
-    const mine = counts[r], paintings = Math.min(room.art.length, Math.max(2, 6 - mine)), places = mine + paintings;
+    const mine = counts[r], paintings = Math.min(room.art.length, Math.max(2, 7 - mine)), places = mine + paintings;
     const ours = new Set(Array.from({length:mine}, (_,i) => Math.floor(i*places/mine))), works = [...room.art];
     const slots = Array.from({length:places}, (_,k) => ours.has(k) ? 'photo' : works.shift());     // yours spread between the famous ones
     const E = r === 0 ? 8 : 4.6, half = Math.floor(slots.length/2), GAP = 4.6;
@@ -1126,7 +1130,7 @@ function build(){
     sideWalls(len, room.wall); floorAndRoof(len); floorSpace(s, len);
     slots.forEach((slot, k) => {
       const side = k%2 ? 1 : -1, z = at(k);
-      if (slot === 'photo'){ memory(photos[shown], `memory ${shown+1} of ${n}`, side, z); shown++; }
+      if (slot === 'photo'){ memory(roomPics[shown], `memory ${shown+1} of ${photos.length}`, side, z); shown++; }
       else masterwork(ART[slot], side, z);
       above(side, z);
       if (k > 0 && k < slots.length-1) column(-side*(HW-.45), z);
@@ -1153,7 +1157,7 @@ function build(){
   });
   segment('final', ox, oz, 0, FL, 5);
   FX = ox; screenZ = oz - FL;
-  finalRoom(prevWall);
+  finalRoom(prevWall, beside);
   cur = scene;
   segs.forEach(p => bake(p.group));
   if (!small){                       // one big mirror under all the floors
@@ -1699,9 +1703,9 @@ function updateCamera(dt){
   if (!started){ pos.set(0, 3.4, camera.aspect < 1 ? 51 : 48); look.set(0, 4.8, 5); }
   else if (now < greetUntil){ const d = camera.aspect < 1 ? 4.6 : 3.3; pos.set(h.x-.55, 2.05, h.z+d); look.set(h.x-.55, 1.6, h.z); }
   else if (finale === 'flower' || finale === 'kiss' || finale === 'party'){
-    const wide = camera.aspect >= 1, d = finale === 'flower' ? (wide ? 3.7 : 4.6) : (wide ? 3.8 : 4.2);
+    const wide = camera.aspect >= 1, d = finale === 'flower' ? (wide ? 5.5 : 4.5) : (wide ? 5.2 : 4.2);
     const sway = finale === 'party' ? Math.sin(now*.22)*.75 : 0;
-    pos.set(FX + sway, 1.85, screenZ + 4 + d); look.set(FX, finale === 'flower' ? 1.4 : wide ? 1.85 : 2.15, screenZ + 4);      // on a phone, keep the words clear of the top button
+    pos.set(FX + sway, 1.85, screenZ + 4 + d); look.set(FX, wide ? 2.25 : 2.3, screenZ + 4);      // high enough for the words above the picture
   } else {
     keepInside = true;
     const free = performance.now() - dragging > 2500, s = atStop >= 0 ? stops[atStop] : null;
@@ -1816,7 +1820,7 @@ function updateFinale(dt){
 
 function setScreen(a, b, icon){
   const { width, height } = screen.geometry.parameters;
-  const t = textPlane(screenLines(a, b, icon), width, height, {bg:'#fff3ee', px:lastPic ? 190 : 140});
+  const t = textPlane(screenLines(a, b, icon), width, height, {bg:'#fff3ee', px:220});
   screen.material.map.dispose(); screen.material.map = t.material.map; screen.material.needsUpdate = true;
 }
 
