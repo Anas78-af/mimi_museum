@@ -173,9 +173,9 @@ Merry Christmas.`,
   },
 
   christmas: true,   // tree and presents
-  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#383b41", top:"#434548", pants:"#2e4770", scarf:"#efe8d8", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#6e3f24",
+  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#383b41", top:"#434548", pants:"#2e4770", scarf:"#efe8d8", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#121214",
           curly:false },   // true = curly hair
-  you:  { skin:"#cc9873", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true, glasses:true },
+  you:  { skin:"#f9d1ba", lips:"#b9736c", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true, glasses:true },
 
   // How many exhibits "Next" shows in each stage before moving on.
   // 0 = the whole long visit. 2 = a short one. ("Skip stage" jumps ahead at any time.)
@@ -1199,7 +1199,7 @@ function faceTex(o, isHer, closed){
       soft(s*.075,-.3,.035,.022,dark,.75);                       // nostrils
     });
     // lips
-    const lip = isHer ? o.lips : shade(o.skin,-.14), mw = isHer?.245:.25, m = -.515;
+    const lip = o.lips, mw = isHer?.245:.25, m = -.515;
     g.fillStyle = shade(lip,-.04); g.beginPath(); g.moveTo(X(-mw),Y(m+.008));
     g.bezierCurveTo(X(-.14),Y(m+.03), X(-.09),Y(m+.085), X(-.04),Y(m+.075)); g.quadraticCurveTo(X(0),Y(m+.05), X(.04),Y(m+.075));
     g.bezierCurveTo(X(.09),Y(m+.085), X(.14),Y(m+.03), X(mw),Y(m+.008)); g.quadraticCurveTo(X(0),Y(m-.015), X(-mw),Y(m+.008)); g.fill();
@@ -1295,7 +1295,7 @@ function straightHair(headG, mat){         // long hair, parted, tucked behind o
   mesh(mergeGeometries(parts), mat, 0,0,0, headG);
   parts.forEach(g => g.dispose());
 }
-const glowOfSkin = isHer => isHer ? .19 : .14;           // a little inner light keeps her skin as fair as it really is
+const glowOfSkin = () => .19;                              // a little inner light keeps both of you as fair as you are
 const skinMat = (o, isHer) => std(o.skin, { roughness:.62, envMapIntensity:.25, emissive:o.skin, emissiveIntensity:glowOfSkin(isHer) });
 function head(o, isHer, parent, stoneMat){
   headGeo ||= makeHeadGeo();
@@ -1413,12 +1413,17 @@ function person(o, isHer){
   } else {                                      // open suede jacket over a cream sweater
     const knit = std(o.top,{roughness:1});
     lathe([[.162,-.06],[.166,.08],[.158,.2],[.19,.4],[.224,.53],[.178,.62],[.068,.695]], knit);
-    lathe([[.184,-.03],[.186,.08],[.176,.2],[.212,.4],[.247,.53],[.2,.622],[.085,.69]], outer, .42);
+    // zipped up to the chest, then open in a V at the neck
+    const cut = [[.2,-.1,0],[.19,-.03,0],[.186,.08,0],[.176,.2,0],[.193,.3,0],[.212,.4,.17],[.233,.47,.28],[.247,.53,.36],[.226,.58,.43],[.2,.622,.5],[.13,.66,.55],[.085,.69,.6]];   // width, height, opening
+    const shell = new THREE.CylinderGeometry(1,1,1, 48, cut.length-1, true), at = shell.attributes.position;
+    cut.forEach(([r,y,gap], row) => { for (let k=0;k<=48;k++){ const a = gap + (Math.PI*2 - gap*2)*k/48; at.setXYZ(row*49+k, Math.sin(a)*r, y, Math.cos(a)*r*.68); } });
+    shell.computeVertexNormals();
+    mesh(shell, outer, 0,0,0, hips);
     mesh(new THREE.TorusGeometry(.064,.014,8,28), knit, 0,.695,0, hips).rotation.x = Math.PI/2;
     const trim = std(shade(o.jacket,-.12),{roughness:.9});
-    const band = mesh(new THREE.TorusGeometry(.184,.022,8,48,Math.PI*2-.84), outer, 0,-.02,0, hips); band.scale.y = .68; band.rotation.set(Math.PI/2, 0, Math.PI/2+.42);
-    [-1,1].forEach(s => { const edge = [[.186,-.03],[.188,.08],[.179,.2],[.215,.4],[.25,.53],[.203,.62]].map(([rr,y]) => new THREE.Vector3(s*Math.sin(.42)*rr, y, Math.cos(.42)*rr*.68));
-      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 24, .008, 6), trim, 0,0,0, hips);
+    [-1,1].forEach(s => { const edge = cut.map(([r,y,gap]) => new THREE.Vector3(s*Math.sin(gap)*r, y, Math.cos(gap)*r*.68 + .002));
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 48, .0055, 6), trim, 0,0,0, hips);       // zip, then collar edge
+      mesh(box(.075,.012,.012), trim, s*.1,.12,.108, hips).rotation.set(0, s*.55, s*.28);                  // slanted pockets
       flap([[s*.045,.04],[s*.15,.0],[s*.16,-.09],[s*.085,-.055]], outer, 0,.65,.112).rotation.x = -.2; });
   }
   mesh(cyl(.052,.062,.16), skin, 0,.73,0, hips);
