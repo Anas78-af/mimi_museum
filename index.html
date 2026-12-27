@@ -97,6 +97,7 @@ const CONFIG = {
   herTag: "Me",          // written over her head (she is the one visiting)
   hisTag: "My love",     // written over your head
   title: "The Museum of Us",
+  endTitle: "Reunited",          // written above the last picture
 
   letter: `My love,
 
@@ -1045,8 +1046,10 @@ function finalRoom(prevWall, beside){
 }
 
 // The end wall: your picture, big, behind the two of you
-const END = { y:3.6, h:6.6 };
+const END = { y:3.6, h:6.6 }, CROWN = { y:7.78, h:1.1 };
 function lastWall(){
+  const title = textPlane([{ text:CONFIG.endTitle, size:.8, y:.52, color:'#f3d48e' }], 4.6, CROWN.h);
+  title.position.set(0, CROWN.y, -FL+.2); cur.add(title);
   if (!lastPic) return;
   const art = new THREE.Group(); art.position.set(0,END.y,-FL+.12); cur.add(art);
   const w = END.h * lastPic.canvas.width / lastPic.canvas.height;
@@ -1856,10 +1859,11 @@ function updateCamera(dt){
   else if (now < greetUntil){ const d = camera.aspect < 1 ? 4.6 : 3.3; pos.set(h.x-.55, 2.05, h.z+d); look.set(h.x-.55, 1.6, h.z); }
   else if (finale === 'flower' || finale === 'kiss' || finale === 'party'){
     const t = Math.tan(camera.fov*Math.PI/360), gap = 3.78, eye = 1.85;               // gap: from them to the wall
-    const half = (lastPic ? END.h*lastPic.canvas.width/lastPic.canvas.height : 3)/2 + .32, top = END.y + END.h/2 + .3;
+    const half = (lastPic ? END.h*lastPic.canvas.width/lastPic.canvas.height : 3)/2 + .32, top = CROWN.y + CROWN.h/2 - .15;
+    const crown = camera.aspect < 1 ? 1 - 2*60/innerHeight : .95;                     // room for the buttons above the title
     const feet = 1 - 2*Math.min(90, innerHeight*.2)/innerHeight;                       // how far below the middle
     let d = camera.aspect >= 1 ? 5.2 : 4.2;
-    while (d < 12 && (top + eye*gap/d > (.93+feet)*t*(d+gap) || half > .99*(d+gap)*t*camera.aspect)) d += .1;
+    while (d < 12 && (top + eye*gap/d > (crown+feet)*t*(d+gap) || half > .99*(d+gap)*t*camera.aspect)) d += .1;
     if (finale === 'flower') d += .3;
     const room = Math.max(0, (d+gap)*t*camera.aspect - half);                          // sway only as far as the frame allows
     const sway = finale === 'party' && !reduce ? Math.sin(now*.22)*Math.min(.6, room*.7) : 0;
@@ -1953,7 +1957,7 @@ $('#skip').onclick = () => {
 let asked = false, timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 function updateFinale(dt){
-  if (finale === 'idle' && !asked && started && segs[herSeg()].kind === 'final' && her.root.position.z < screenZ + 8.6){
+  if (finale === 'idle' && !asked && !jumping && started && segs[herSeg()].kind === 'final' && her.root.position.z < screenZ + 8.6){
     finale = 'walk'; asked = true; path = [{x:FX-.58, z:screenZ+4}]; faceAfter = null; atStop = -1; her.pose = you.pose = 'idle';
     $('#hud').classList.add('hidden'); $('#closer').classList.add('hidden'); $('#skip').classList.add('hidden');
   }
@@ -1985,12 +1989,23 @@ function theKiss(){
   chime([523,659,784,1047,1319]);
   later(() => { $('#hud').classList.remove('hidden'); $('#prev').classList.add('hidden'); $('#next').textContent = 'Repeat the visit'; $('#hint').classList.add('hidden'); }, 3000);
 }
-function walkAgain(){
-  timers.forEach(clearTimeout); timers = [];
-  kisses.forEach(h => scene.remove(h.m)); kisses = []; party = false; asked = false;
-  finale = 'idle'; gift.visible = false; gift.rotation.y = 0; handRose(you, 1); stopIdx = -1;
-  $('#prev').classList.remove('hidden');
-  jump(0);
+function walkAgain(){                       // back to the very beginning, at the entrance
+  if (jumping) return;
+  jumping = true;
+  $('#stage b').textContent = CONFIG.title; $('#stage span').textContent = 'from the beginning';
+  $('#stage').classList.add('on');
+  setTimeout(() => {
+    timers.forEach(clearTimeout); timers = [];
+    kisses.forEach(h => scene.remove(h.m)); kisses = []; party = false; asked = false;
+    finale = 'idle'; gift.visible = false; gift.rotation.y = 0; handRose(you, 1);
+    her.root.position.set(.55,0,18); you.root.position.set(-.55,0,18); her.root.rotation.y = you.root.rotation.y = 0;
+    path = []; trail = []; faceAfter = null; atStop = stopIdx = -1; lastSeg = shownStage = 0; stuckFor = 0;
+    her.speed = you.speed = 0; her.pose = you.pose = 'idle'; tags.forEach(t => t.until = 0);
+    camPitch = .26; dragging = -1e4; firstFrame = true;
+    $('#prev').classList.remove('hidden'); $('#closer').classList.add('hidden');
+    greet();
+    setTimeout(() => { $('#stage').classList.remove('on'); jumping = false; }, 900);
+  }, 450);
 }
 
 /* =====================================================================
@@ -2074,13 +2089,16 @@ function frame(ts){
   $('#enter').classList.remove('hidden');
 })();
 
+function greet(){                           // face to face at the door, then walk in
+  camYaw = 0; relabel();
+  greetUntil = now + 5.5; walkIn = true;
+  later(() => { you.pose = 'wave'; say('you', 'hi baby, i made this for you', 5); }, 900);
+}
 $('#enter').onclick = () => {
   started = true; startMusic();
   $('#cover').classList.add('gone'); setTimeout(() => $('#cover').classList.add('hidden'), 1200);
   $('#hud').classList.remove('hidden'); $('#sound').classList.remove('hidden');
-  camYaw = 0; relabel();
-  greetUntil = now + 5.5; walkIn = true;
-  setTimeout(() => { you.pose = 'wave'; say('you', 'hi baby, i made this for you', 5); }, 900);
+  greet();
   setTimeout(() => $('#hint').style.opacity = 0, 16000);
 };
 window.__museum = { her, you, stageHere, get stopIdx(){ return stopIdx; }, get atStop(){ return atStop; }, goTo, camera, get greet(){ return greetUntil - now; }, stops, segs, get state(){ return finale; }, get screenZ(){ return screenZ; }, get path(){ return path; } };
