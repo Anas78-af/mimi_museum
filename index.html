@@ -173,7 +173,7 @@ Merry Christmas.`,
   },
 
   christmas: true,   // tree and presents
-  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#383b41", top:"#434548", pants:"#2e4770", scarf:"#efe8d8", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#121214",
+  her:  { skin:"#f9d1ba", hair:"#2c1b13", eyes:"#3d2414", lips:"#94202f", coat:"#131417", top:"#434548", pants:"#2e4770", scarf:"#efe8d8", shoes:"#f4f3ef", shoeGrey:"#989ea8", bag:"#121214",
           curly:false },   // true = curly hair
   you:  { skin:"#f9d1ba", lips:"#b9736c", hair:"#15100e", eyes:"#2c1a10", jacket:"#bfac91", top:"#e0d8c8", pants:"#cbbca3", shoes:"#f4f3ef", shoeGrey:"#989ea8", beard:true, glasses:true },
 
@@ -475,7 +475,7 @@ const ART = {
   lace:{ t:"The Lacemaker", by:"Vermeer", a:.875, wiki:["The Lacemaker (Vermeer)"], line:"she concentrates like you doing your lipstick" },
   anne:{ t:"The Virgin and Child with Saint Anne", by:"Leonardo da Vinci", a:.77, wiki:["The Virgin and Child with Saint Anne (Leonardo)"], line:"Leonardo spent years on this. I'd need longer to draw you" },
   astronomer:{ t:"The Astronomer", by:"Vermeer", a:.88, wiki:["The Astronomer (Vermeer)"], line:"he is looking for his star. I already found mine" },
-  ferronniere:{ t:"La belle ferronnière", by:"Leonardo da Vinci", a:.71, wiki:["La Belle Ferronnière","La belle ferronnière"], line:"that look. you give me the same one when I'm late" },
+  ferronniere:{ t:"La belle ferronnière", by:"Leonardo da Vinci", a:.71, wiki:["La Belle Ferronnière","La belle ferronnière"], line:"that look. you give me the same one when I'm not responding" },
   cards:{ t:"The Card Sharp with the Ace of Diamonds", by:"Georges de La Tour", a:1.38, wiki:["The Card Sharp with the Ace of Diamonds"], line:"you, when you cheat at cards (you do)" },
   castiglione:{ t:"Portrait of Baldassare Castiglione", by:"Raphael", a:.82, wiki:["Portrait of Baldassare Castiglione"], line:"nice beard, soft eyes. basically me" },
   horatii:{ t:"The Oath of the Horatii", by:"Jacques-Louis David", a:1.29, wiki:["Oath of the Horatii"], line:"I swear to love you too, just more calmly" },
@@ -800,7 +800,7 @@ function busts(z){                 // the two of you, carved in marble
     const m = marble();
     mesh(cyl(.34,.42,1.25,24), marbleOf('#4a2522','230,200,190', {roughness:.3}), x,.62,z);
     const g = new THREE.Group(); g.position.set(x,1.83,z); g.rotation.y = -x*.5; room.add(g);
-    mesh(ball(.33,24,16), m, 0,-.42,0, g).scale.set(1.15,.55,.7);
+    loft([[.01,.01,-.53],[.24,.14,-.52],[.3,.16,-.475],[.34,.17,-.42],[.335,.16,-.38],[.29,.145,-.34],[.21,.12,-.305],[.13,.095,-.28],[.085,.075,-.245]], m, g);
     mesh(cyl(.07,.09,.22), m, 0,-.21,0, g);
     head(o, isHer, g, m); g.scale.setScalar(1.15);
   });
@@ -1215,7 +1215,7 @@ function makeHeadGeo(){
   for (let i=0;i<pos.count;i++){
     let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const u = (x+1)/2, v = (y+1)/2;
-    uv.setXY(i, z < 0 ? (x>0?.995:.005) : u, v);
+    uv.setXY(i, z < 0 ? (x>0?.995:.005) : u, z < 0 && Math.abs(x) < .15 ? .999 : v);
     if (z > 0){
       const f = Math.min(1, z*2.5);
       let d = 0;
@@ -1230,31 +1230,113 @@ function makeHeadGeo(){
   }
   geo.computeVertexNormals(); return geo;
 }
+/* ---------- hair: soft solid shapes with thousands of fine strands painted on ---------- */
+const smooth = (a, b, x) => { const t = clamp((x-a)/(b-a), 0, 1); return t*t*(3-2*t); };
+const along = (pts, x) => { let i = 1; while (i < pts.length-1 && x > pts[i][0]) i++; const [a,p] = pts[i-1], [b,q] = pts[i]; return p + (q-p)*clamp((x-a)/(b-a), 0, 1); };
+const toneOf = (hex, f) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16,8,0].map(s => clamp(((n>>s)&255)*f + Math.max(0, f-1)*20, 0, 255)|0)})`; };
+function onHead(a, th, off, out = new THREE.Vector3()){           // a point just off the head: a = around from the face, th = down from the crown
+  const c = Math.cos(a);
+  return out.set(Math.sin(a)*Math.sin(th)*(HS[0]+off), Math.cos(th)*(HS[1]+off), c*Math.sin(th)*(HS[2]+off)*(c > 0 ? .955 : 1) - .004);
+}
+function surface(nu, nv, at, around = 1){                        // u across, v from root to tip
+  const geo = new THREE.PlaneGeometry(1, 1, nu, nv), pos = geo.attributes.position, uv = geo.attributes.uv, p = new THREE.Vector3();
+  for (let j=0;j<=nv;j++) for (let i=0;i<=nu;i++){ const k = j*(nu+1)+i; at(i/nu, j/nv, p); pos.setXYZ(k, p.x, p.y, p.z); uv.setXY(k, i/nu*around, 1 - j/nv); }
+  geo.computeVertexNormals(); return geo;
+}
+const hairMat = (map, o) => new THREE.MeshStandardMaterial({ map, alphaTest:.45, side:THREE.DoubleSide, envMapIntensity:.5, ...o });
+function strandTex(color){                                       // long strands, ragged at the ends
+  return canvasTex(512, 1024, g => {
+    g.fillStyle = toneOf(color, .92); g.fillRect(0,0,512,1024); g.lineCap = 'round';
+    for (let i=0;i<3200;i++){ const x = rnd(0,512), y = rnd(-250,1000), len = rnd(130,430), sway = rnd(-9,9), light = Math.random() < .3;
+      g.strokeStyle = toneOf(color, light ? rnd(1.3,2.1) : rnd(.45,1.15)); g.globalAlpha = rnd(.3,.85); g.lineWidth = light ? rnd(.7,1.5) : rnd(1,2.6);
+      for (const dx of [-512,0,512]){ g.beginPath(); g.moveTo(x+dx,y); g.bezierCurveTo(x+dx+sway, y+len*.33, x+dx-sway, y+len*.66, x+dx+sway*.4, y+len); g.stroke(); } }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
+    for (let x=0; x<512; x += rnd(4,12)){ const d = rnd(8,90), w = rnd(3,9); g.beginPath(); g.moveTo(x,1025); g.lineTo(x+w/2, 1024-d); g.lineTo(x+w,1025); g.fill(); }
+  });
+}
+function longHair(headG, o, stone){          // long hair with a centre parting, over one shoulder and down her back
+  const parts = [], wave = o.curly ? .012 : .0025;
+  // the top of the head, parted in the middle, opening around her face
+  const left  = [[0,0],[.74,0],[.83,.2],[.95,.62],[1.12,.9],[1.35,1.1],[1.65,1.22],[1.95,1.24]];
+  const right = [[0,0],[.74,0],[.83,.2],[.95,.62],[1.12,.95],[1.35,1.28],[1.65,1.72],[1.95,1.86]];          // tucked behind this ear
+  parts.push(surface(72, 28, (u, v, p) => { const th = .02 + v*1.9, from = along(left, th), to = Math.PI*2 - along(right, th), a = from + u*(to-from);
+    const edge = Math.min(a-from, to-a), off = .006 + .02*smooth(0, .5, edge) + .004*Math.sin(a*9)*Math.sin(th*3);
+    onHead(a, th, off, p); }, 3));
+  // down her back
+  parts.push(surface(56, 30, (u, v, p) => { const top = 1.68 + u*(Math.PI*2 - 3.36), a = Math.PI + (top - Math.PI)*(1 - .42*smooth(.08,.45,v));
+    const t = smooth(0, .35, v), w = wave*Math.sin(v*17 + u*29)*smooth(.1,.4,v);
+    const y = -.01 - v*(.55 + .05*Math.sin(u*Math.PI));
+    p.set(Math.sin(a)*(.17 + .028*t + w), y, Math.cos(a)*(.182 - .004*t + w) - .006); }, 3));
+  // the two long locks framing her face
+  const curve = list => new THREE.CatmullRomCurve3(list.map(q => new THREE.Vector3(...q)));
+  const locks = [
+    [ [[.14,.08,.083],[.156,-.05,.085],[.14,-.19,.102],[.118,-.32,.155],[.096,-.45,.162],[.08,-.57,.148]],
+      [[.172,.045,-.062],[.192,-.08,-.04],[.188,-.2,.02],[.182,-.32,.14],[.166,-.44,.166],[.13,-.55,.156]] ],
+    [ [[-.163,.035,-.035],[-.17,-.08,-.04],[-.16,-.2,.03],[-.138,-.33,.14],[-.115,-.45,.158],[-.098,-.54,.146]],
+      [[-.135,.02,-.12],[-.175,-.1,-.11],[-.188,-.22,-.02],[-.182,-.33,.132],[-.17,-.43,.162],[-.146,-.5,.156]] ] ];
+  const mid = new THREE.Vector3(), across = new THREE.Vector3(), out = new THREE.Vector3(), other = new THREE.Vector3();
+  locks.forEach(([inner, outer], n) => {
+    const a = curve(inner), b = curve(outer);
+    const at = (u, v, p) => { a.getPoint(v, mid); b.getPoint(v, other); across.subVectors(other, mid).multiplyScalar(.5); mid.add(across);
+      out.set(mid.x, 0, mid.z).normalize(); const taper = 1 - .62*smooth(.62, 1, v), q = u*Math.PI*2;
+      p.copy(mid).addScaledVector(across, Math.cos(q)*taper).addScaledVector(out, Math.sin(q)*.022*taper);
+      p.x += wave*Math.sin(v*19 + q)*smooth(.15,.5,v); p.z += wave*Math.cos(v*17 + q)*smooth(.15,.5,v); };
+    parts.push(surface(24, 30, at, 2));
+    for (let i=0;i<14;i++){                                       // loose strands, so the edges are soft
+      const u = rnd(0,1), lift = rnd(.002,.009), end = rnd(.86,1.04), ph = rnd(0,6), pts = [];
+      for (let k=0;k<=8;k++){ const v = Math.min(1, k/8*end), p = new THREE.Vector3(); at(u + Math.sin(k*.7+ph)*.02, v, p);
+        p.addScaledVector(out, Math.sin(u*Math.PI*2) >= 0 ? lift : -lift); if (k === 8 && end > 1) p.y -= (end-1)*.5; pts.push(p); }
+      const s = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, rnd(.0012,.0022), 3);
+      const uv = s.attributes.uv; for (let k=0;k<uv.count;k++) uv.setXY(k, u + k%2*.004, .85 - uv.getX(k)*.6);
+      parts.push(s);
+    }
+  });
+  mesh(mergeGeometries(parts), stone || cached('longHair'+o.hair, () => hairMat(strandTex(o.hair), { roughness:.42 })), 0,0,0, headG);
+  parts.forEach(g => g.dispose());
+  if (o.curly) curlsOn(headG, o, stone, small?260:420, () => {
+    const front = Math.random() < .45, s = Math.random() < .5 ? 1 : -1, v = rnd(.25,1);
+    return front ? [s*rnd(.14,.19), -.55*v+.05, rnd(-.03,.15)] : [rnd(-.15,.15), -.55*v, -.19 + rnd(-.01,.02)];
+  }, 1.5);
+}
 let curlGeo;
-function curl(){
-  if (curlGeo) return curlGeo;
-  const pts = []; for (let i=0;i<=40;i++){ const t = i/40, a = t*Math.PI*2*2.6; const r = .024*(1-.35*t); pts.push(new THREE.Vector3(Math.cos(a)*r, -t*.15, Math.sin(a)*r)); }
-  curlGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, .0105, 5); curlGeo.translate(0,.06,0); return curlGeo;
-}
-function locks(parent, mat, list){
-  const im = new THREE.InstancedMesh(curl(), mat, list.length), d = new THREE.Object3D(), c = new THREE.Color();
-  list.forEach((l,i) => { d.position.set(...l.p); d.rotation.set(l.rx, rnd(0,6.3), l.rz, 'ZXY'); d.scale.setScalar(l.s); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
-    im.setColorAt(i, c.setScalar(rnd(.75,1.45))); });
-  parent.add(im);
-}
-function curlyHair(headG, mat){
-  const list = [], nScalp = small?170:260, nFall = small?150:260;
-  while (list.length < nScalp){                       // crown
-    const x = rnd(-1,1), y = rnd(-.2,1), z = rnd(-1,1), l = Math.hypot(x,y,z); if (l>1 || l<.3) continue;
-    const nx=x/l, ny=y/l, nz=z/l; if (nz > .25 && ny < .66) continue;
-    list.push({ p:[nx*.168, ny*.21+.012, nz*.182-.008], rx: nz*.7+rnd(-.3,.3), rz: -nx*.7+rnd(-.3,.3), s: rnd(.75,1.05) });
+function curlsOn(headG, o, stone, n, pick, size){              // little coils, scattered
+  if (!curlGeo){ const pts = []; for (let i=0;i<=12;i++){ const t = i/12, a = t*Math.PI*1.7, r = .0115*(1-.45*t); pts.push(new THREE.Vector3(Math.cos(a)*r, t*.012, Math.sin(a)*r)); }
+    curlGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, .0047, 4); }
+  const im = new THREE.InstancedMesh(curlGeo, stone || std(o.hair, { roughness:.55, envMapIntensity:.55 }), n), d = new THREE.Object3D(), c = new THREE.Color();
+  const up = new THREE.Vector3(0,1,0), nrm = new THREE.Vector3();
+  for (let i=0;i<n;i++){
+    const q = pick(); d.position.set(q[0],q[1],q[2]); nrm.copy(d.position).normalize(); d.quaternion.setFromUnitVectors(up, nrm);
+    d.rotateY(rnd(0,6.3)); d.rotateX(rnd(-1,1)); d.rotateZ(rnd(-.8,.8)); d.scale.setScalar(rnd(.8,1.2)*size*(q[3]||1)); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+    im.setColorAt(i, c.setScalar(rnd(.6,1.6)));
   }
-  for (let i=0;i<nFall;i++){                          // length, down to the shoulders
-    const a = rnd(1.25, 2*Math.PI-1.25), y = rnd(-.34,.06), w = .17 + Math.max(0,-y)*.22 + rnd(-.035,.03);
-    list.push({ p:[Math.sin(a)*w, y, Math.cos(a)*w*.8-.03], rx:Math.cos(a)*rnd(0,.25), rz:-Math.sin(a)*rnd(0,.3), s:rnd(.9,1.35) });
-  }
-  [-1,1].forEach(s => { for (let i=0;i<14;i++) list.push({ p:[s*(.14+rnd(0,.05)), .1-i*.022, .07-rnd(0,.05)], rx:rnd(-.2,.2), rz:-s*rnd(0,.3), s:rnd(.7,.95) }); });
-  locks(headG, mat, list);
+  headG.add(im);
+}
+function cropTex(color){                                        // tight curls, fading out into the skin at the sides
+  return canvasTex(1024, 512, g => {
+    g.fillStyle = toneOf(color, .9); g.fillRect(0,0,1024,512); g.lineCap = 'round';
+    for (let i=0;i<5200;i++){ const x = rnd(0,1024), y = rnd(0,512), r = rnd(3,8), a = rnd(0,6.3);
+      g.strokeStyle = toneOf(color, Math.random()<.3 ? rnd(1.4,2.2) : rnd(.4,1.1)); g.globalAlpha = rnd(.45,.9); g.lineWidth = rnd(1.4,3);
+      g.beginPath(); g.arc(x, y, r, a, a + rnd(2.5,4.8)); g.stroke(); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
+    for (let i=0;i<2600;i++){ g.beginPath(); g.arc(rnd(0,1024), 512 - rnd(0,1)**2*34, rnd(1,3), 0, 7); g.fill(); }      // a soft, broken edge
+  });
+}
+// how low the hair comes, all the way round (height on the head, 1 = crown)
+const HAIRLINE = [[0,.65],[.45,.64],[.78,.58],[1.02,.46],[1.16,.24],[1.24,-.1],[1.37,-.08],[1.48,.21],[1.78,.17],[2.15,-.18],[2.6,-.4],[Math.PI,-.44]];
+function shortCurls(headG, o, stone){        // one full head of curls: deep on top, shorter at the sides, no line between
+  const hairline = a => along(HAIRLINE, Math.abs(a)) + .014*Math.sin(a*23)*Math.sin(a*11);
+  const bump = (a, th) => { const x = Math.sin(th)*Math.sin(a), y = Math.cos(th), z = Math.sin(th)*Math.cos(a);
+    return (Math.sin(17*x+5*y) * Math.sin(19*y-7*z) * Math.sin(15*z+11*x)) + .6*Math.sin(29*x-13*z)*Math.sin(31*y+9*x); };
+  const depth = (a, th) => { const y = Math.cos(th), rim = smooth(0, .2, y - hairline(a)), top = smooth(.1, .95, y);
+    return .002 + rim*(.012 + .024*top + .007*Math.max(0, Math.cos(a))*Math.sin(th)*top + .005*bump(a, th)); };
+  const geo = surface(120, 60, (u, v, p) => { const a = (u - .5)*Math.PI*2, th = .001 + v*Math.acos(hairline(a)); onHead(a, th, depth(a, th), p); });
+  mesh(geo, stone || cached('crop'+o.hair, () => hairMat(cropTex(o.hair), { roughness:.62 })), 0,0,0, headG);
+  const spot = new THREE.Vector3();
+  curlsOn(headG, o, stone, small?1100:1600, () => {
+    let a, y; do { a = rnd(-Math.PI, Math.PI); y = rnd(-.45, 1); } while (y < hairline(a) + .012);       // spread evenly over all of it
+    const th = Math.acos(y); onHead(a, th, depth(a, th) + rnd(-.001,.004), spot);
+    return [spot.x, spot.y, spot.z, (.5 + .28*smooth(0, .2, y - hairline(a))) + .3*smooth(.3, .9, y)];
+  }, 1);
 }
 function beardTex(o){               // short full beard and moustache, drawn hair by hair
   return canvasTex(1024,1024,(g)=>{
@@ -1273,30 +1355,14 @@ function beardTex(o){               // short full beard and moustache, drawn hai
     }
   });
 }
-function straightHair(headG, mat){         // long hair, parted, tucked behind one ear
-  const parts = [], n = small ? 230 : 360, SEG = 18, RAD = 4;
-  for (let i=0;i<n;i++){
-    const side = i%2 ? 1 : -1;                                  // 1 = her left, -1 = her right (tucked)
-    const a = side * rnd(side>0 ? .95 : 1.75, Math.PI), front = Math.abs(a) < 1.45;
-    const k = rnd(.96,1.07), ph = rnd(0,6), end = rnd(-.6,-.43);
-    const P = (rx, y, rz) => new THREE.Vector3(Math.sin(a)*rx, y, Math.cos(a)*rz - .012);
-    const pts = [ new THREE.Vector3(.012 + side*.006, .213*k, Math.cos(a)*.07 - .01), P(.115*k,.186*k,.135*k), P(.17*k,.085,.178*k),
-                  P(.186*k,-.07,.17*k), P(.188*k,-.24,.172*k), P(front?.16*k:.17*k, end, .176*k) ];
-    pts[4].x += Math.sin(ph)*.012; pts[5].x += Math.sin(ph+2.2)*.02;
-    if (front){ pts[4].z = Math.max(pts[4].z, .14); pts[5].z = Math.max(pts[5].z, .165); }         // falls over the coat
-    else { pts[4].z = Math.min(pts[4].z, -.11 - rnd(0,.05)); pts[5].z = Math.min(pts[5].z, -.165 - rnd(0,.03)); }   // falls down her back
-    const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, SEG, rnd(.008,.0115), RAD, false);
-    const pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3(), tone = rnd(.7,1.55), col = [];
-    for (let q=0;q<=SEG;q++){ const t = q/SEG, f = t < .7 ? 1 : 1 - (t-.7)*2.8; curve.getPointAt(t, c);
-      for (let j=0;j<=RAD;j++){ const id = q*(RAD+1)+j; v.fromBufferAttribute(pos,id).sub(c).multiplyScalar(f).add(c); pos.setXYZ(id, v.x, v.y, v.z); } }
-    for (let q=0;q<pos.count;q++) col.push(tone,tone,tone);
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col,3)); parts.push(geo);
-  }
-  mesh(mergeGeometries(parts), mat, 0,0,0, headG);
-  parts.forEach(g => g.dispose());
-}
 const glowOfSkin = () => .19;                              // a little inner light keeps both of you as fair as you are
 const skinMat = (o, isHer) => std(o.skin, { roughness:.62, envMapIntensity:.25, emissive:o.skin, emissiveIntensity:glowOfSkin(isHer) });
+let chinGeo;                        // the front of the head only, for the beard: nothing of it can show up on the neck
+function frontOnly(geo){
+  const p = geo.attributes.position, ix = geo.index.array, keep = [];
+  for (let i=0;i<ix.length;i+=3) if (p.getZ(ix[i]) > 0 && p.getZ(ix[i+1]) > 0 && p.getZ(ix[i+2]) > 0) keep.push(ix[i], ix[i+1], ix[i+2]);
+  const front = geo.clone(); front.setIndex(keep); return front;
+}
 function head(o, isHer, parent, stoneMat){
   headGeo ||= makeHeadGeo();
   const g = new THREE.Group(); parent.add(g);
@@ -1304,26 +1370,13 @@ function head(o, isHer, parent, stoneMat){
   const skin = stoneMat || std('#ffffff', { map:open, roughness:.62, envMapIntensity:.25, emissive:'#ffffff', emissiveMap:open, emissiveIntensity:glowOfSkin(isHer) });
   mesh(headGeo, skin, 0,0,0, g);
   if (!isHer && o.beard && !stoneMat)
-    mesh(headGeo, std('#ffffff', { map:beardTex(o), transparent:true, depthWrite:false, roughness:.85, envMapIntensity:.15 }), 0,0,0, g).scale.setScalar(1.016);
+    mesh(chinGeo ||= frontOnly(headGeo), std('#ffffff', { map:beardTex(o), transparent:true, depthWrite:false, roughness:.85, envMapIntensity:.15 }), 0,0,0, g).scale.setScalar(1.016);
   const plain = stoneMat || skinMat(o, isHer);
   [-1,1].forEach(s => mesh(ball(.035,12,10), plain, s*.148,-.012,-.012, g).scale.set(.45,1,.7));
-  const hair = stoneMat || std(o.hair, { roughness:.45, envMapIntensity:.6 });
-  const cap = mesh(new THREE.SphereGeometry(1,40,24,0,Math.PI*2,0,Math.PI*.5), hair, 0,.022,-.014, g); cap.scale.set(.163,.2,.178); cap.rotation.x = -.62;
-  mesh(ball(1,24,18), hair, 0,.0,-.045, g).scale.set(.157,.18,.14);
   if (isHer){
-    if (o.curly) curlyHair(g, hair);
-    else { const strands = stoneMat || std(o.hair, { roughness:.4, envMapIntensity:.7, vertexColors:true }); straightHair(g, strands); }
+    longHair(g, o, stoneMat);
     if (!stoneMat){ const pearl = std('#f6ead2',{ roughness:.2, metalness:.45, envMapIntensity:1.2 }); [-1,1].forEach(s => mesh(ball(.014,12,10), pearl, s*.165,-.05,.0, g)); }
-  } else {
-    const list = [], top = small?100:150, all = top + (small?70:110);
-    while (list.length < all){                      // full curls on top, short on the sides
-      const x = rnd(-1,1), y = rnd(.1,1), z = rnd(-1,1), l = Math.hypot(x,y,z); if (l>1||l<.3) continue;
-      const nx = x/l, ny = y/l, nz = z/l, crown = list.length < top;
-      if (crown ? (ny < .6 || (nz > .5 && ny < .74)) : (ny > .62 || nz > .25)) continue;
-      list.push({ p:[nx*.152, ny*(crown?.222:.196)+.012, nz*.17-(crown?.004:.012)], rx:1.1*nz+rnd(-.6,.6)+.3, rz:-1.1*nx+rnd(-.6,.6), s: crown?rnd(.44,.64):rnd(.2,.3) });
-    }
-    locks(g, hair, list);
-  }
+  } else shortCurls(g, o, stoneMat);
   if (o.glasses && !stoneMat){                        // thin round frames
     const wire = std('#8d7c5e', { roughness:.3, metalness:.85, envMapIntensity:1.3 });
     const rod = pts => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), 20, .0032, 6), wire, 0,0,0, g);
@@ -1349,10 +1402,7 @@ function earmuffs(bag){          // white fluffy earmuffs hooked onto her bag
   mesh(new THREE.TubeGeometry(band, 28, .0125, 8), fur, 0,0,0, bag);
 }
 function scarf(hips, wool){       // long cream scarf, hanging open over her coat
-  const coat = [[.66,.11],[.62,.17],[.54,.205],[.44,.19],[.3,.17],[.14,.155],[-.05,.2],[-.2,.235]];     // height, width of the coat there
-  const front = (x,y) => { let i = coat.findIndex(c => y >= c[0]); if (i < 0) i = coat.length-1;
-    const a = coat[Math.max(0,i-1)], b = coat[i], t = a === b ? 0 : clamp((y-a[0])/(b[0]-a[0]), 0, 1), r = a[1] + (b[1]-a[1])*t;
-    return Math.max(Math.sqrt(Math.max(0, r*r - x*x))*.68 + .02, y > .36 ? .158 : 0); };
+  const front = (x,y) => Math.max(frontZ(TRENCH, x, y) + .02, y > .36 ? .15 : 0);
   mesh(new THREE.TorusGeometry(.066,.027,10,32), wool, 0,.712,.004, hips).rotation.x = Math.PI/2 + .12;
   [[-1,-.1],[1,.0]].forEach(([s,end]) => {
     const ys = [.715,.68,.62,.54,.44,.34,.24,.14,.05,end].filter((y,i,a) => i === a.length-1 || y > end);
@@ -1382,6 +1432,112 @@ function sneaker(knee, o){       // chunky white running shoe with grey suede pa
   [[.034,.123],[.056,.11],[.078,.099]].forEach(([z,y]) => mesh(box(.066,.008,.011), white, 0,y+.008,z, g).rotation.x = .5);   // laces
   mesh(new THREE.TorusGeometry(.042,.011,8,20), grey, 0,.122,-.028, g).rotation.x = Math.PI/2 + .12;
 }
+/* bodies are shells drawn row by row, bottom to top: [half width, half depth, height, half opening at the front] */
+function loft(rows, mat, parent){
+  const geo = new THREE.CylinderGeometry(1,1,1, 48, rows.length-1, true), at = geo.attributes.position;
+  rows.slice().reverse().forEach(([w,d,y,edge=0], row) => { const gap = edge ? Math.asin(Math.min(1, edge/w)) : 0;
+    for (let k=0;k<=48;k++){ const a = gap + (Math.PI*2 - gap*2)*k/48; at.setXYZ(row*49+k, Math.sin(a)*w, y, Math.cos(a)*d); } });
+  geo.computeVertexNormals();
+  return mesh(geo, mat, 0,0,0, parent);
+}
+const outlines = new Map();
+function outline(rows, y){                                // [half width, half depth] at this height, with the corners rounded off
+  let o = outlines.get(rows);
+  if (!o){ const y0 = rows[0][2], y1 = rows[rows.length-1][2], N = 240;
+    const at = v => { let i = 1; while (i < rows.length-1 && v > rows[i][2]) i++; const a = rows[i-1], b = rows[i], t = clamp((v-a[2])/(b[2]-a[2]), 0, 1); return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; };
+    let t = Array.from({ length:N+1 }, (_,i) => at(y0 + (y1-y0)*i/N));
+    const r = Math.round(.028/(y1-y0)*N);
+    for (let pass=0;pass<3;pass++) t = t.map((v,i) => { const n = Math.min(r, i, N-i); let w = 0, d = 0; for (let k=i-n;k<=i+n;k++){ w += t[k][0]; d += t[k][1]; } return [w/(2*n+1), d/(2*n+1)]; });
+    outlines.set(rows, o = { y0, y1, N, t }); }
+  const f = clamp((y-o.y0)/(o.y1-o.y0), 0, 1)*o.N, i = Math.min(o.N-1, f|0), k = f-i, a = o.t[i], b = o.t[i+1];
+  return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k];
+}
+function frontZ(rows, x, y){                              // how far out the front of a shell is at this spot
+  const [w,d] = outline(rows, y); return d*Math.sqrt(Math.max(0, 1 - (x/w)**2));
+}
+function seam(rows, pts, mat, parent, lift, r=.0045){    // a stitched edge following the shell
+  const line = []; pts.slice(1).forEach(([x1,y1], i) => { const [x0,y0] = pts[i];
+    for (let k=i?1:0;k<=10;k++){ const x = x0 + (x1-x0)*k/10, y = y0 + (y1-y0)*k/10; line.push(new THREE.Vector3(x, y, frontZ(rows, x, y) + lift)); } });
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line, false, 'catmullrom', .1), line.length*2, r, 5), mat, 0,0,0, parent);
+}
+function vPatch(rows, half, mat, parent){                // a V of knitwear laid on the front: half = its right edge, bottom to top
+  const P = [], I = [], K = 14, R = 24, y0 = half[0][1], y1 = half[half.length-1][1];
+  for (let j=0;j<=R;j++){ const y = y0 + (y1-y0)*j/R; let i = 1; while (i < half.length-1 && y > half[i][1]) i++;
+    const [ax,ay] = half[i-1], [bx,by] = half[i], e = ax + (bx-ax)*clamp((y-ay)/(by-ay), 0, 1);
+    for (let k=0;k<=K;k++){ const x = e*(k/K*2-1); P.push(x, y, frontZ(rows, x, y) + .005); if (j && k){ const c = j*(K+1)+k; I.push(c-K-2, c-K-1, c, c-K-2, c, c-1); } } }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(I); geo.setAttribute('position', new THREE.Float32BufferAttribute(P,3)); geo.computeVertexNormals();
+  return mesh(geo, mat, 0,0,0, parent);
+}
+function overlay(rows, pts, mat, parent, lift){           // a lapel: a flat piece of cloth laid onto the shell
+  const flat = new THREE.ShapeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(...q)))).toNonIndexed().attributes.position;
+  let tris = []; for (let i=0;i<flat.count;i+=3) tris.push([0,1,2].map(k => new THREE.Vector2(flat.getX(i+k), flat.getY(i+k))));
+  for (let n=0;n<3;n++) tris = tris.flatMap(([a,b,c]) => { const ab = a.clone().lerp(b,.5), bc = b.clone().lerp(c,.5), ca = c.clone().lerp(a,.5);
+    return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]]; });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat().flatMap(q => [q.x, q.y, frontZ(rows, q.x, q.y) + lift]), 3));
+  geo.computeVertexNormals(); return mesh(geo, mat, 0,0,0, parent);
+}
+const TRENCH = [[.29,.197,-.47],[.245,.167,-.26],[.2,.136,-.05],[.158,.108,.14],[.17,.116,.3],[.188,.128,.42],[.204,.138,.47],
+  [.212,.138,.52],[.205,.13,.565],[.175,.115,.605],[.125,.1,.64],[.09,.082,.665],[.066,.05,.69]];
+const JACKET = [[.2,.136,-.1],[.19,.129,-.03],[.186,.126,.08],[.176,.12,.2],[.195,.132,.3],[.222,.146,.4],[.245,.155,.47],
+  [.258,.156,.52],[.25,.148,.56],[.215,.13,.6],[.16,.112,.635],[.115,.092,.665],[.085,.064,.69]];
+const BIND = .75;                       // the arms are modelled held out at this angle, so they never stick to the sides
+/* torso and both arms are one surface, blended like clay at the shoulders, then bent by bones: no joint to see */
+function oneBody(rows, arm, mat, hips, bones){
+  const y0 = rows[0][2], y1 = rows[rows.length-1][2], up = .31, low = .255, su = Math.sin(BIND), cu = Math.cos(BIND);
+  const torso = (x,y,z) => {
+    const [w,d] = outline(rows, y), k0 = Math.hypot(x/w, z/d), k1 = Math.hypot(x/(w*w), z/(d*d)), round = .012;     // a softly rounded hem
+    const side = (k1 > 1e-6 ? k0*(k0-1)/k1 : -d) + round, cap = Math.max(y0-y, y-y1) + round;
+    return Math.min(Math.max(side, cap), 0) + Math.hypot(Math.max(side,0), Math.max(cap,0)) - round;
+  };
+  const limb = (s,x,y,z) => {                              // shoulder to elbow to wrist, getting slimmer
+    const rx = x - s*arm.x, ry = y - .53, t = rx*s*su - ry*cu, off = Math.hypot(rx*cu + ry*s*su, z);
+    const along = clamp(t, 0, up+low), past = t - along;
+    const r = along < up ? arm.top + (arm.elbow-arm.top)*Math.min(1, along/(up*.8)) : arm.elbow + (arm.wrist-arm.elbow)*(along-up)/low;
+    return Math.hypot(off, past) - r;
+  };
+  const blend = (a,b,k) => { const h = clamp(.5 + .5*(b-a)/k, 0, 1); return b + (a-b)*h - k*h*(1-h); };
+  const field = (x,y,z) => { let d = torso(x,y,z); for (const s of [-1,1]) if (s*x > arm.x - .16) d = blend(d, limb(s,x,y,z), .055); return d; };
+  // surface nets: one point in every grid cell the surface passes through
+  const h = small ? .0135 : .012, wide = arm.x + (up+low)*su + .09, deep = Math.max(...rows.map(r => r[1])) + .03;
+  const lo = [-wide, y0 - .035, -deep], n = [wide*2, .77 - lo[1], deep*2].map(len => Math.ceil(len/h) + 1);
+  const val = new Float32Array(n[0]*n[1]*n[2]), id = (i,j,k) => i + n[0]*(j + n[1]*k);
+  for (let k=0;k<n[2];k++) for (let j=0;j<n[1];j++) for (let i=0;i<n[0];i++) val[id(i,j,k)] = field(lo[0]+i*h, lo[1]+j*h, lo[2]+k*h);
+  const cell = new Int32Array(val.length).fill(-1), pos = [], nrm = [], index = [], skinI = [], skinW = [];
+  const corner = [0,1,2,3,4,5,6,7].map(c => [c&1, c>>1&1, c>>2&1]);
+  const edges = []; for (let a=0;a<8;a++) for (const bit of [1,2,4]) if (!(a&bit)) edges.push([a, a|bit]);
+  for (let k=0;k<n[2]-1;k++) for (let j=0;j<n[1]-1;j++) for (let i=0;i<n[0]-1;i++){
+    const v = corner.map(c => val[id(i+c[0], j+c[1], k+c[2])]), inside = v.filter(x => x < 0).length;
+    if (!inside || inside === 8) continue;
+    const sum = [0,0,0]; let m = 0;
+    for (const [a,b] of edges) if ((v[a] < 0) !== (v[b] < 0)){ const t = v[a]/(v[a]-v[b]); for (let q=0;q<3;q++) sum[q] += corner[a][q] + (corner[b][q]-corner[a][q])*t; m++; }
+    let x = lo[0] + (i + sum[0]/m)*h, y = lo[1] + (j + sum[1]/m)*h, z = lo[2] + (k + sum[2]/m)*h;
+    const e = .004, g = new THREE.Vector3(field(x+e,y,z)-field(x-e,y,z), field(x,y+e,z)-field(x,y-e,z), field(x,y,z+e)-field(x,y,z-e)).normalize();
+    const d = clamp(field(x,y,z), -h, h); x -= g.x*d; y -= g.y*d; z -= g.z*d;           // settle exactly on the surface
+    cell[id(i,j,k)] = pos.length/3; pos.push(x,y,z); nrm.push(g.x,g.y,g.z);
+    // which bones carry this point
+    const s = x < 0 ? -1 : 1, t = (x - s*arm.x)*s*su - (y - .53)*cu;
+    const w = s*x > arm.x - .16 ? smooth(-.06, .06, torso(x,y,z) - limb(s,x,y,z)) * smooth(-.11, .08, t) : 0, f = smooth(up-.065, up+.065, t);
+    const b = s < 0 ? 1 : 3; skinI.push(0, b, b+1, 0); skinW.push(1-w, w*(1-f), w*f, 0);
+  }
+  for (let axis=0;axis<3;axis++){ const u = (axis+1)%3, w = (axis+2)%3, p = [0,0,0];
+    const step = d => { const q = p.slice(); d.forEach(a => q[a]--); return cell[id(...q)]; };
+    for (p[2]=0;p[2]<n[2]-1;p[2]++) for (p[1]=0;p[1]<n[1]-1;p[1]++) for (p[0]=0;p[0]<n[0]-1;p[0]++){
+      if (!p[u] || !p[w]) continue;
+      const next = p.slice(); next[axis]++; const a = val[id(...p)], b = val[id(...next)];
+      if ((a < 0) === (b < 0)) continue;
+      const q = [step([u,w]), step([w]), step([]), step([u])]; if (q.includes(-1)) continue;
+      if (a < 0) index.push(q[0],q[1],q[2], q[0],q[2],q[3]); else index.push(q[0],q[2],q[1], q[0],q[3],q[2]);
+    }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(index);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm,3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinI,4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinW,4));
+  const skin = new THREE.SkinnedMesh(geo, mat); skin.frustumCulled = false; hips.add(skin);
+  bones[1].rotation.z = -BIND; bones[3].rotation.z = BIND; hips.parent.updateMatrixWorld(true);
+  skin.bind(new THREE.Skeleton(bones));
+  bones[1].rotation.z = bones[3].rotation.z = 0;
+}
 function person(o, isHer){
   const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = .98; root.add(hips); scene.add(root);
   root.scale.setScalar(isHer ? .97 : 1.05);
@@ -1399,45 +1555,46 @@ function person(o, isHer){
   const flap = (pts, mat, x,y,z) => { const sh = new THREE.Shape(); pts.forEach(([a,b],i) => i ? sh.lineTo(a,b) : sh.moveTo(a,b)); sh.closePath();
     return mesh(new THREE.ExtrudeGeometry(sh,{depth:.01,bevelSize:.006,bevelThickness:.006}), mat, x,y,z, hips); };
   if (isHer){                                   // long double-breasted trench coat over a turtleneck
-    lathe([[.29,-.47],[.245,-.26],[.2,-.05],[.155,.14],[.17,.3],[.19,.44],[.205,.54],[.17,.62],[.065,.69]], outer);
     const knit = std(o.top,{roughness:1, side:2});
-    const v = new THREE.Shape(); v.moveTo(-.062,0); v.lineTo(.062,0); v.lineTo(0,-.27); v.closePath();
-    mesh(new THREE.ShapeGeometry(v), knit, 0,.655,.13, hips).rotation.x = -.08;
+    vPatch(TRENCH, [[0,.385],[.03,.51],[.05,.59],[.062,.655],[.05,.69]], knit, hips);
     mesh(cyl(.062,.07,.11), knit, 0,.715,0, hips);
     scarf(hips, std(o.scarf, { roughness:1, side:THREE.DoubleSide, emissive:o.scarf, emissiveIntensity:.06 }));
-    [-1,1].forEach(s => flap([[s*.05,.008],[s*.175,-.05],[s*.11,-.1],[s*.155,-.14],[s*.008,-.3]], outer, 0,.655,.128).rotation.x = -.07);
+    const stitch = std('#41434b',{ roughness:.4 });                // edges that catch the light, so the black coat keeps its shape
+    [-1,1].forEach(s => { const lapel = [[s*.05,.663],[s*.15,.605],[s*.11,.555],[s*.15,.515],[s*.008,.355]];
+      overlay(TRENCH, lapel, outer, hips, .014); seam(TRENCH, lapel, stitch, hips, .016); });
+    seam(TRENCH, [[.008,.355],[-.02,.14],[-.03,-.2],[-.045,-.46]], stitch, hips, .004);
+    const button = std('#3b3c42',{ roughness:.25, metalness:.5, envMapIntensity:1.2 });
+    [.31,.21,.04,-.08].forEach(y => [-1,1].forEach(s => mesh(ball(.013,12,8), button, s*.062, y, frontZ(TRENCH, .062, y)+.004, hips).scale.z = .5));
     const belt = mesh(new THREE.TorusGeometry(.161,.016,8,40,Math.PI), outer, 0,.13,0, hips);      // tied at the back
     belt.scale.y = .7; belt.rotation.set(Math.PI/2, 0, Math.PI);
     [-1,1].forEach(s => mesh(box(.032,.15,.012), outer, s*.028,.06,-.122, hips).rotation.set(.12, 0, s*.22));
-    [-1,1].forEach(s => mesh(box(.11,.016,.055), outer, s*.165,.628,0, hips).rotation.z = -s*.4);
   } else {                                      // open suede jacket over a cream sweater
     const knit = std(o.top,{roughness:1});
-    lathe([[.162,-.06],[.166,.08],[.158,.2],[.19,.4],[.224,.53],[.178,.62],[.068,.695]], knit);
-    // zipped up to the chest, then open in a V at the neck
-    const cut = [[.2,-.1,0],[.19,-.03,0],[.186,.08,0],[.176,.2,0],[.193,.3,0],[.212,.4,.17],[.233,.47,.28],[.247,.53,.36],[.226,.58,.43],[.2,.622,.5],[.13,.66,.55],[.085,.69,.6]];   // width, height, opening
-    const shell = new THREE.CylinderGeometry(1,1,1, 48, cut.length-1, true), at = shell.attributes.position;
-    cut.forEach(([r,y,gap], row) => { for (let k=0;k<=48;k++){ const a = gap + (Math.PI*2 - gap*2)*k/48; at.setXYZ(row*49+k, Math.sin(a)*r, y, Math.cos(a)*r*.68); } });
-    shell.computeVertexNormals();
-    mesh(shell, outer, 0,0,0, hips);
+    const opening = [[0,.3],[.036,.4],[.064,.47],[.086,.54],[.095,.6],[.088,.645],[.07,.668],[.048,.69]];
+    vPatch(JACKET, opening, knit, hips);             // the sweater, showing where the zip is open
     mesh(new THREE.TorusGeometry(.064,.014,8,28), knit, 0,.695,0, hips).rotation.x = Math.PI/2;
     const trim = std(shade(o.jacket,-.12),{roughness:.9});
-    [-1,1].forEach(s => { const edge = cut.map(([r,y,gap]) => new THREE.Vector3(s*Math.sin(gap)*r, y, Math.cos(gap)*r*.68 + .002));
-      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 48, .0055, 6), trim, 0,0,0, hips);       // zip, then collar edge
-      mesh(box(.075,.012,.012), trim, s*.1,.12,.108, hips).rotation.set(0, s*.55, s*.28);                  // slanted pockets
-      flap([[s*.045,.04],[s*.15,.0],[s*.16,-.09],[s*.085,-.055]], outer, 0,.65,.112).rotation.x = -.2; });
+    seam(JACKET, [[0,-.09],[0,.3]], trim, hips, .003, .0055);                                      // the zip
+    [-1,1].forEach(s => { seam(JACKET, opening.map(([x,y]) => [s*x,y]), trim, hips, .008, .0055);
+      mesh(box(.075,.012,.012), trim, s*.1,.12, frontZ(JACKET, .1, .12)+.003, hips).rotation.set(0, s*.55, s*.28);   // slanted pockets
+      const lapel = [[s*.05,.685],[s*.15,.645],[s*.165,.565],[s*.095,.598]];
+      overlay(JACKET, lapel, outer, hips, .012); seam(JACKET, lapel, trim, hips, .014); });
   }
   mesh(cyl(.052,.062,.16), skin, 0,.73,0, hips);
-  const arms = [-1,1].map(s => { const sh = limb(hips, s*(isHer?.218:.268), .55, .31, isHer?.058:.066, outer); const el = limb(sh, 0,-.31, .27, isHer?.049:.053, outer);
+  const chest = new THREE.Bone(); hips.add(chest);
+  const shape = isHer ? { x:.212, top:.058, elbow:.049, wrist:.046 } : { x:.262, top:.067, elbow:.055, wrist:.05 };
+  const arms = [-1,1].map(s => { const sh = new THREE.Bone(); sh.position.set(s*shape.x, .53, 0); hips.add(sh); const el = new THREE.Bone(); el.position.y = -.31; sh.add(el);
     if (isHer){ mesh(new THREE.TorusGeometry(.05,.009,8,24), outer, 0,-.215,0, el).rotation.x = Math.PI/2; mesh(box(.022,.028,.012), std('#141010'), 0,-.215,.056, el); }
     else mesh(cyl(.056,.056,.05), outer, 0,-.25,0, el);
     mesh(ball(.04,14,12), skin, 0,-.315,0, el).scale.set(.7,1.3,1); mesh(capsule(.012,.035), skin, -s*.012,-.3,.032, el).rotation.x = .5; return {sh, el, s}; });
+  oneBody(isHer ? TRENCH : JACKET, shape, outer, hips, [chest, arms[0].sh, arms[0].el, arms[1].sh, arms[1].el]);
   if (isHer){                                   // her bag, worn across the body
-    const bagMat = std(o.bag,{roughness:.42, envMapIntensity:.8});
+    const bagMat = std(o.bag,{roughness:.22, envMapIntensity:1.3});
     const bag = new THREE.Group(); bag.position.set(-.29,-.05,.1); bag.rotation.y = -.55; hips.add(bag);
     const rr = new THREE.Shape(); rr.moveTo(-.11,-.09); rr.quadraticCurveTo(0,-.115,.11,-.09); rr.quadraticCurveTo(.135,-.01,.11,.07); rr.lineTo(-.11,.07); rr.quadraticCurveTo(-.135,-.01,-.11,-.09);
     mesh(new THREE.ExtrudeGeometry(rr,{depth:.07,bevelSize:.015,bevelThickness:.015}), bagMat, 0,0,-.035, bag);
     mesh(box(.235,.085,.11), bagMat, 0,.045,0, bag); mesh(box(.035,.035,.015), brass, 0,.01,.062, bag);
-    const strap = z => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.29,.02,.1+.035*z],[-.2,.2,.02+.145*z],[0,.4,.155*z],[.13,.58,.11*z],[.16,.65,0]].map(a => new THREE.Vector3(...a))), 24, .012, 6);
+    const strap = z => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.29,.02,.1+.035*z],[-.2,.2,.02+.145*z],[0,.4,.145*z],[.11,.56,.12*z],[.145,.632,0]].map(a => new THREE.Vector3(...a))), 24, .012, 6);
     mesh(strap(1), bagMat, 0,0,0, hips); mesh(strap(-1), bagMat, 0,0,0, hips);
     earmuffs(bag);
   }
@@ -1831,7 +1988,7 @@ function theKiss(){
 function walkAgain(){
   timers.forEach(clearTimeout); timers = [];
   kisses.forEach(h => scene.remove(h.m)); kisses = []; party = false; asked = false;
-  finale = 'idle'; gift.visible = false; handRose(you, 1); stopIdx = -1;
+  finale = 'idle'; gift.visible = false; gift.rotation.y = 0; handRose(you, 1); stopIdx = -1;
   $('#prev').classList.remove('hidden');
   jump(0);
 }
@@ -1896,7 +2053,8 @@ function frame(ts){
     const m = mesh(heartGeo, heartMats[Math.random()*2|0], FX+rnd(-.12,.12), 2.3, screenZ+4+rnd(-.15,.15)); kisses.push({m, age:0, a:rnd(0,9)}); }
   kisses = kisses.filter(h => { h.age += dt; h.m.position.y += dt*.32; h.m.position.x += Math.sin(now*3+h.a)*dt*.12;
     h.m.scale.setScalar(.45*Math.min(1, h.age*3)*clamp(3 - h.age, 0, 1)); if (h.age < 3) return true; scene.remove(h.m); return false; });
-  if (gift.visible){ const a = gift.userData.arm; gift.rotation.x = -Math.PI/2 + .14 - a.sh.rotation.x - a.el.rotation.x; }     // the rose stays upright
+  if (gift.visible){ const a = gift.userData.arm, lean = finale === 'kiss' || finale === 'party' ? -1.15 : 0;     // the rose stays upright,
+    gift.rotation.x = -Math.PI/2 + .14 - a.sh.rotation.x - a.el.rotation.x; gift.rotation.y += (lean - gift.rotation.y)*Math.min(1, dt*3); }   // and leans clear of his shoulder in the kiss
   if (doors){ doorOpen += ((started?1:0) - doorOpen)*Math.min(1,dt*1.2); doors[0].rotation.y = doorOpen*1.75; doors[1].rotation.y = -doorOpen*1.75; }
   placeTags();
   renderer.render(scene, camera);
